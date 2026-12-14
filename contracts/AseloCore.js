@@ -29,8 +29,6 @@ function uSup(addr){return BigInt(storage.get('sup:'+lc(addr))||'0')}
 function sSup(addr,val){storage.set('sup:'+lc(addr),val.toString())}
 function uDebt(addr){return BigInt(storage.get('debt:'+lc(addr))||'0')}
 function sDebt(addr,val){storage.set('debt:'+lc(addr),val.toString())}
-function uCol(addr,tok){return BigInt(storage.get('col:'+lc(addr)+':'+lc(tok))||'0')}
-function sCol(addr,tok,val){storage.set('col:'+lc(addr)+':'+lc(tok),val.toString())}
 function uTSup(addr,tok){return BigInt(storage.get('tsup:'+lc(addr)+':'+lc(tok))||'0')}
 function sTSup(addr,tok,val){storage.set('tsup:'+lc(addr)+':'+lc(tok),val.toString())}
 function uTDebt(addr,tok){return BigInt(storage.get('tdebt:'+lc(addr)+':'+lc(tok))||'0')}
@@ -82,11 +80,21 @@ function pxPub(asset){const r=pxCached(asset);if(!r)return null;return {price:r.
 
 // ---- evaluate account ----
 function pxLiq(r,d){assert(r&&r.reason==='deviation_exceeded','feed');const s=BigInt(r.spotPrice||'0'),t=BigInt(r.twapPrice||'0');assert(s>0n&&t>0n,'price');return d?(s>t?s:t):(s<t?s:t)}
-function evalAcct(m,user,live,forLiquidation){
+// Native ASE risk weights. ASE is the unit of account, so its value is 1 ASE
+// and it needs no oracle feed.
+function aseRisk(){const raw=storage.get('aseRisk');return raw?JSON.parse(raw):{ltvBps:'5000',liqThresholdBps:'6500',liqBonusBps:'500'}}
+// Collateral IS supply: the borrower's own supplied balance in a token market
+// backs its borrow limit. There is no separate collateral deposit step.
+// noAse=true leaves native ASE supply out of the limit: borrowing ASE against
+// ASE supply would be self-collateralised and could never be liquidated.
+function evalAcct(m,user,live,forLiquidation,noAse){
   const tokens=colList();let totCol=0n,maxBor=0n,liqPow=0n,oracleOk=true,pxAsOf=0n,hasDebt=false;
+  if(!noAse){const aseSup=(uSup(user)*BigInt(m.sIdx))/WAD;if(aseSup>0n){const ar=aseRisk();totCol+=aseSup;maxBor+=(aseSup*BigInt(ar.ltvBps))/BPS;liqPow+=(aseSup*BigInt(ar.liqThresholdBps))/BPS}}
   for(let i=0;i<tokens.length;i++){
-    const t=tokens[i],amt=uCol(user,t);if(amt===0n)continue;
-    const cfg=cCfg(t);if(!cfg||!cfg.enabled)continue;
+    const t=tokens[i];const cfg=cCfg(t);if(!cfg||!cfg.enabled)continue;
+    const tm0=ldTm(t);if(!tm0)continue;
+    const tmc=live?accrT(tm0):projM(withR(tm0));
+    const amt=(uTSup(user,t)*BigInt(tmc.sIdx))/WAD;if(amt===0n)continue;
     const rec=live?syncPx(m,t):pxCached(t);
     const price=rec&&rec.valid?BigInt(rec.price):forLiquidation&&rec&&rec.reason==='deviation_exceeded'?pxLiq(rec,false):0n;
     if(price===0n){if(live)assert(false,'oracle invalid: '+(rec?rec.reason:'missing_price'));oracleOk=false;continue}
@@ -115,7 +123,7 @@ function storeCfg(token,ltvBps,liqThresholdBps,liqBonusBps,capWei,enabled){
   const t=lc(token);assert(isAddr(t),'invalid token');const ltv=BigInt(ltvBps),lt=BigInt(liqThresholdBps),bon=BigInt(liqBonusBps);
   assert(ltv>0n&&ltv<=lt&&lt<=9500n,'invalid LTV/LT');assert(bon<=2000n,'bonus > 20%');assert((lt*(BPS+bon))/BPS<=10500n,'unsafe LT+bonus');
   const list=colList();if(!list.includes(t)){assert(list.length<MAX_M,'too many markets');list.push(t);storage.set('collateralList',JSON.stringify(list))}
-  const prev=cCfg(t);storage.set('colCfg:'+t,JSON.stringify({token:t,ltvBps:ltv.toString(),liqThresholdBps:lt.toString(),liqBonusBps:bon.toString(),cap:BigInt(capWei).toString(),totalDeposited:prev?prev.totalDeposited:'0',enabled:Boolean(enabled)}))
+  storage.set('colCfg:'+t,JSON.stringify({token:t,ltvBps:ltv.toString(),liqThresholdBps:lt.toString(),liqBonusBps:bon.toString(),cap:BigInt(capWei).toString(),enabled:Boolean(enabled)}))
 }
 
 // --- admin actions ---
@@ -197,7 +205,10 @@ function storeCfg(token,ltvBps,liqThresholdBps,liqBonusBps,capWei,enabled){
 
   withdraw(amountWei){const req=BigInt(amountWei);assert(req>0n,'withdraw amount must be positive');
     const m=accrue(ldMkt());const caller=lc(msg.sender);const sIdx=BigInt(m.sIdx);const userShares=uSup(caller);const userBal=(userShares*sIdx)/WAD;assert(req<=userBal,'insufficient supplied balance');assert(req<=BigInt(m.liq),'insufficient pool liquidity');
-    let sBurn=ceilDiv(req*WAD,sIdx);if(sBurn>userShares)sBurn=userShares;sSup(caller,userShares-sBurn);m.tSS=(BigInt(m.tSS)-sBurn).toString();m.liq=(BigInt(m.liq)-req).toString();svMkt(m);transfer(caller,req.toString());
+    let sBurn=ceilDiv(req*WAD,sIdx);if(sBurn>userShares)sBurn=userShares;sSup(caller,userShares-sBurn);m.tSS=(BigInt(m.tSS)-sBurn).toString();m.liq=(BigInt(m.liq)-req).toString();svMkt(m);
+    const tokens=colList();let hasDebt=uDebt(caller)>0n;for(let i=0;i<tokens.length&&!hasDebt;i++)hasDebt=uTDebt(caller,tokens[i])>0n;
+    if(hasDebt){const acct=evalAcct(m,caller,true);assert(acct.healthFactor>=WAD,'withdrawal breaches health factor');assert(acct.debtAse<=acct.maxBor,'withdrawal exceeds borrow LTV')}
+    transfer(caller,req.toString());
     emit('Withdrawn',{user:caller,amount:req.toString(),sharesBurned:sBurn.toString()});return req.toString();
   },
 
@@ -207,7 +218,8 @@ function storeCfg(token,ltvBps,liqThresholdBps,liqBonusBps,capWei,enabled){
     const m=accrue(ldMkt());assert(!m.mP&&!m.bP,'borrowing paused');assert(amt<=BigInt(m.liq),'insufficient pool liquidity');const totBor=(BigInt(m.tSB)*BigInt(m.bIdx))/WAD;assert(totBor+amt<=BigInt(m.borrowCap),'borrow cap exceeded');utilGuard(BigInt(m.liq),totBor,amt);
     const caller=lc(msg.sender);const shares=ceilDiv(amt*WAD,BigInt(m.bIdx));assert(shares>0n,'borrow amount too small');
     sDebt(caller,uDebt(caller)+shares);m.tSB=(BigInt(m.tSB)+shares).toString();m.liq=(BigInt(m.liq)-amt).toString();svMkt(m);
-    const acct=evalAcct(m,caller,true);assert(acct.debtAse<=acct.maxBor,'insufficient collateral LTV');assert(acct.healthFactor>=WAD,'insufficient collateral LTV');
+    // noAse: ASE supply must not back an ASE borrow, or the debt could never be liquidated.
+    const acct=evalAcct(m,caller,true,false,true);assert(acct.debtAse<=acct.maxBor,'insufficient collateral LTV');assert(acct.healthFactor>=WAD,'insufficient collateral LTV');
     transfer(caller,amt.toString());emit('Borrowed',{user:caller,amount:amt.toString(),debtShares:shares.toString()});return shares.toString();
   },
 
@@ -219,24 +231,7 @@ function storeCfg(token,ltvBps,liqThresholdBps,liqBonusBps,capWei,enabled){
     emit('Repaid',{user:caller,repaid:actualRepay.toString(),sharesBurned:sBurn.toString(),remainingDebt:(userDebt-actualRepay).toString()});return actualRepay.toString();
   },
 
-  // --- collateral deposit / withdraw ---
-
-  depositCollateral(token,amountWei){const amt=BigInt(amountWei);assert(amt>0n,'collateral amount must be positive');
-    const m=accrue(ldMkt());assert(!m.mP,'market paused');const t=lc(token);const cfg=cCfg(t);assert(cfg&&cfg.enabled,'collateral not enabled');assert(BigInt(cfg.totalDeposited)+amt<=BigInt(cfg.cap),'collateral cap exceeded');
-    const caller=lc(msg.sender);E(t).transferFrom(caller,msg.contractAddress,amt.toString());sCol(caller,t,uCol(caller,t)+amt);
-    cfg.totalDeposited=(BigInt(cfg.totalDeposited)+amt).toString();storage.set('colCfg:'+t,JSON.stringify(cfg));syncPx(m,t);
-    emit('CollateralDeposited',{user:caller,token:t,amount:amt.toString()});return true;
-  },
-
-  withdrawCollateral(token,amountWei){const amt=BigInt(amountWei);assert(amt>0n,'withdraw amount must be positive');
-    const m=accrue(ldMkt());const caller=lc(msg.sender);const t=lc(token);const held=uCol(caller,t);assert(held>=amt,'insufficient collateral');
-    const tokens=colList();let hasDebt=uDebt(caller)>0n;for(let i=0;i<tokens.length&&!hasDebt;i++)hasDebt=uTDebt(caller,tokens[i])>0n;
-    sCol(caller,t,held-amt);const cfg=cCfg(t);cfg.totalDeposited=(BigInt(cfg.totalDeposited)-amt).toString();storage.set('colCfg:'+t,JSON.stringify(cfg));
-    if(hasDebt){const acct=evalAcct(m,caller,true);assert(acct.healthFactor>=WAD,'withdrawal breaches health factor');assert(acct.debtAse<=acct.maxBor,'withdrawal exceeds borrow LTV')}
-    E(t).transfer(caller,amt.toString());emit('CollateralWithdrawn',{user:caller,token:t,amount:amt.toString()});return true;
-  },
-
-  // --- per-token supply / withdraw ---
+  // --- per-token supply / withdraw (supply is the collateral) ---
 
   supplyToken(token,amountWei){const amt=BigInt(amountWei);assert(amt>0n,'supply amount must be positive');
     const t=lc(token);const tm0=ldTm(t);assert(tm0,'unknown token market');const gm=ldMkt();assert(!gm.mP&&!tm0.pM,'market paused');const tm=accrT(tm0);const supplied=(BigInt(tm.tSS)*BigInt(tm.sIdx))/WAD;assert(supplied+amt<=BigInt(tm.supplyCap),'supply cap exceeded');
@@ -246,9 +241,12 @@ function storeCfg(token,ltvBps,liqThresholdBps,liqBonusBps,capWei,enabled){
   },
 
   withdrawToken(token,amountWei){const amt=BigInt(amountWei);assert(amt>0n,'withdraw amount must be positive');
-    const t=lc(token);const tm0=ldTm(t);assert(tm0,'unknown token market');const tm=accrT(tm0);
+    const t=lc(token);const tm0=ldTm(t);assert(tm0,'unknown token market');const m=accrue(ldMkt());const tm=accrT(tm0);
     const caller=lc(msg.sender);const userShares=uTSup(caller,t);const userBal=(userShares*BigInt(tm.sIdx))/WAD;assert(amt<=userBal,'insufficient supplied balance');assert(amt<=BigInt(tm.liq),'insufficient pool liquidity');
     let sBurn=ceilDiv(amt*WAD,BigInt(tm.sIdx));if(sBurn>userShares)sBurn=userShares;sTSup(caller,t,userShares-sBurn);tm.tSS=(BigInt(tm.tSS)-sBurn).toString();tm.liq=(BigInt(tm.liq)-amt).toString();svTm(tm);
+    // Supplied tokens back the borrow limit, so a withdrawal must not break it.
+    const tokens=colList();let hasDebt=uDebt(caller)>0n;for(let i=0;i<tokens.length&&!hasDebt;i++)hasDebt=uTDebt(caller,tokens[i])>0n;
+    if(hasDebt){const acct=evalAcct(m,caller,true);assert(acct.healthFactor>=WAD,'withdrawal breaches health factor');assert(acct.debtAse<=acct.maxBor,'withdrawal exceeds borrow LTV')}
     E(t).transfer(caller,amt.toString());emit('Withdrawn',{user:caller,token:t,amount:amt.toString(),sharesBurned:sBurn.toString()});return amt.toString();
   },
 
@@ -276,8 +274,14 @@ function storeCfg(token,ltvBps,liqThresholdBps,liqBonusBps,capWei,enabled){
   liquidate(borrower,collateralToken,debtToken,amountWei){
     const target=lc(borrower),t=lc(collateralToken),liquidator=lc(msg.sender);assert(target!==liquidator,'cannot self-liquidate');
     const m=accrue(ldMkt());const acct=evalAcct(m,target,true,true);assert(acct.debtAse>0n,'borrower has no debt');assert(acct.healthFactor<WAD,'position is healthy');
-    const heldCol=uCol(target,t);assert(heldCol>0n,'no collateral of this token');const cfg=cCfg(t);assert(cfg,'unsupported collateral');
-    const colRec=pxCached(t);const colPrice=colRec&&colRec.valid?BigInt(colRec.price):pxLiq(colRec,false);assert(colPrice>0n,'zero collateral price');
+    // Seizable collateral is the supplied balance itself, capped by what the
+    // pool can actually hand out right now. Empty collateralToken = native ASE supply.
+    const isAse=!t;const cfg=isAse?aseRisk():cCfg(t);assert(cfg,'unsupported collateral');
+    let heldCol=0n,colPrice=0n;
+    if(isAse){assert(debtToken,'cannot liquidate ASE supply against ASE debt');const aseSup=(uSup(target)*BigInt(m.sIdx))/WAD;heldCol=aseSup>BigInt(m.liq)?BigInt(m.liq):aseSup;colPrice=WAD}
+    else{const tmC0=ldTm(t);assert(tmC0,'unknown token market');const tmC=accrT(tmC0);heldCol=(uTSup(target,t)*BigInt(tmC.sIdx))/WAD;if(heldCol>BigInt(tmC.liq))heldCol=BigInt(tmC.liq);
+    const colRec=pxCached(t);colPrice=colRec&&colRec.valid?BigInt(colRec.price):pxLiq(colRec,false);assert(colPrice>0n,'zero collateral price')}
+    assert(heldCol>0n,'no supplied balance of this token');
     const bonusFactor=BPS+BigInt(cfg.liqBonusBps);
     // Repay R such that (liqPower - R*k)/(debt - R) = TARGET_HF, where k is the
     // liquidation power removed per unit repaid: k = ltThreshold*(1+bonus).
@@ -304,7 +308,11 @@ function storeCfg(token,ltvBps,liqThresholdBps,liqBonusBps,capWei,enabled){
       assert(repayTok>0n,'repay amount too small');let sBurn=repayTok>=userDebtTok?userShares:(repayTok*WAD)/BigInt(tm.bIdx);if(sBurn>userShares)sBurn=userShares;assert(sBurn>0n,'repay amount too small');E(dt).transferFrom(liquidator,msg.contractAddress,repayTok.toString());sTDebt(target,dt,userShares-sBurn);tm.tSB=(BigInt(tm.tSB)-sBurn).toString();tm.liq=(BigInt(tm.liq)+repayTok).toString();
     }
 
-    sCol(target,t,heldCol-seizeCol);cfg.totalDeposited=(BigInt(cfg.totalDeposited)-seizeCol).toString();storage.set('colCfg:'+t,JSON.stringify(cfg));if(tm)svTm(tm);
+    if(tm)svTm(tm);
+    if(isAse){const remSh=uSup(target);let shSeize=ceilDiv(seizeCol*WAD,BigInt(m.sIdx));if(shSeize>remSh)shSeize=remSh;
+    sSup(target,remSh-shSeize);m.tSS=(BigInt(m.tSS)-shSeize).toString();m.liq=(BigInt(m.liq)-seizeCol).toString()}
+    else{const tmx=accrT(ldTm(t));const remSh=uTSup(target,t);let shSeize=ceilDiv(seizeCol*WAD,BigInt(tmx.sIdx));if(shSeize>remSh)shSeize=remSh;
+    sTSup(target,t,remSh-shSeize);tmx.tSS=(BigInt(tmx.tSS)-shSeize).toString();tmx.liq=(BigInt(tmx.liq)-seizeCol).toString();svTm(tmx);}
 
     // Bad debt recording
     const postAcct=evalAcct(m,target,false,true);let badDebtRecorded=0n;
@@ -315,7 +323,7 @@ function storeCfg(token,ltvBps,liqThresholdBps,liqBonusBps,capWei,enabled){
       }
     }
 
-    svMkt(m);E(t).transfer(liquidator,seizeCol.toString());if(!debtToken){const sent=BigInt(msg.value||0);const refund=sent-actualRepayAse;if(refund>0n)transfer(liquidator,refund.toString())}
+    svMkt(m);if(isAse)transfer(liquidator,seizeCol.toString());else E(t).transfer(liquidator,seizeCol.toString());if(!debtToken){const sent=BigInt(msg.value||0);const refund=sent-actualRepayAse;if(refund>0n)transfer(liquidator,refund.toString())}
     emit('Liquidated',{borrower:target,liquidator,debtToken:dt,repaid:(debtToken?repayTok:actualRepayAse).toString(),seized:seizeCol.toString(),badDebt:(debtToken?badDebtToken:badDebtRecorded).toString()});
     return JSON.stringify({repaid:(debtToken?repayTok:actualRepayAse).toString(),seized:seizeCol.toString(),badDebt:(debtToken?badDebtToken:badDebtRecorded).toString()});
   },
@@ -336,14 +344,16 @@ function storeCfg(token,ltvBps,liqThresholdBps,liqBonusBps,capWei,enabled){
   },
 
   getUserPosition(user){
-    const m=projM(ldMkt());const u=lc(user);const supplied=(uSup(u)*BigInt(m.sIdx))/WAD;const acct=evalAcct(m,u,false);const tokens=colList();const collaterals={};const tokenSupplied={};const tokenBorrowed={};
+    const m=projM(ldMkt());const u=lc(user);const supplied=(uSup(u)*BigInt(m.sIdx))/WAD;const acct=evalAcct(m,u,false);const tokens=colList();const tokenSupplied={};const tokenBorrowed={};
     for(let i=0;i<tokens.length;i++){
-      const tk=tokens[i];const bal=uCol(u,tk);if(bal>0n)collaterals[tk]=bal.toString();
+      const tk=tokens[i];
       const ts=uTSup(u,tk),td=uTDebt(u,tk);if(ts>0n||td>0n){
         const tm0=ldTm(tk);if(tm0){const tm=projM(withR(tm0));if(ts>0n)tokenSupplied[tk]=((ts*BigInt(tm.sIdx))/WAD).toString();if(td>0n)tokenBorrowed[tk]=ceilDiv(td*BigInt(tm.bIdx),WAD).toString()}
       }
     }
-    return JSON.stringify({supplied:supplied.toString(),borrowed:acct.debtAse.toString(),totalCollateralAse:acct.totCol.toString(),maxBorrowAse:acct.maxBor.toString(),liquidationPowerAse:acct.liqPow.toString(),healthFactor:acct.healthFactor.toString(),collaterals,oracleOk:acct.oracleOk,pricesAsOf:acct.pxAsOf.toString(),tokenSupplied,tokenBorrowed});
+    // ASE borrows exclude ASE supply from the limit, so the app needs that figure too.
+    const maxBorNoAse=supplied>0n?evalAcct(m,u,false,false,true).maxBor.toString():acct.maxBor.toString();
+    return JSON.stringify({supplied:supplied.toString(),borrowed:acct.debtAse.toString(),totalCollateralAse:acct.totCol.toString(),maxBorrowAse:acct.maxBor.toString(),maxBorrowAseNoAse:maxBorNoAse,liquidationPowerAse:acct.liqPow.toString(),healthFactor:acct.healthFactor.toString(),oracleOk:acct.oracleOk,pricesAsOf:acct.pxAsOf.toString(),tokenSupplied,tokenBorrowed});
   },
 
   getCollateralTokens(){

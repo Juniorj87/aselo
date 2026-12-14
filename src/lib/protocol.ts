@@ -40,10 +40,11 @@ export interface PositionSnapshot {
   borrowed: bigint;
   totalCollateralAse: bigint;
   maxBorrowAse: bigint;
+  /** Borrow limit that ignores native ASE supply (ASE borrows cannot use it). */
+  maxBorrowAseNoAse: bigint;
   liquidationPowerAse: bigint;
   healthFactor: bigint;
-  collaterals: Record<string, string>;
-  /** Per-token supplied amounts, keyed by lowercase token address. */
+  /** Per-token supplied amounts, keyed by lowercase token address. Supply backs the borrow limit. */
   tokenSupplied: Record<string, bigint>;
   /** Per-token borrowed amounts, keyed by lowercase token address. */
   tokenBorrowed: Record<string, bigint>;
@@ -121,9 +122,9 @@ export const EMPTY_POSITION: PositionSnapshot = {
   borrowed: 0n,
   totalCollateralAse: 0n,
   maxBorrowAse: 0n,
+  maxBorrowAseNoAse: 0n,
   liquidationPowerAse: 0n,
   healthFactor: 100n * WAD,
-  collaterals: {},
   tokenSupplied: {},
   tokenBorrowed: {},
   oracleOk: true,
@@ -181,9 +182,11 @@ function mapPosition(raw: Record<string, unknown>): PositionSnapshot {
     borrowed: big(raw.borrowed),
     totalCollateralAse: big(raw.totalCollateralAse),
     maxBorrowAse: big(raw.maxBorrowAse),
+    // Older deployments do not return the ASE-free limit; fall back to the full one.
+    maxBorrowAseNoAse:
+      raw.maxBorrowAseNoAse === undefined ? big(raw.maxBorrowAse) : big(raw.maxBorrowAseNoAse),
     liquidationPowerAse: big(raw.liquidationPowerAse),
     healthFactor: big(raw.healthFactor),
-    collaterals: (raw.collaterals as Record<string, string>) ?? {},
     tokenSupplied: mapTokenMap(raw.tokenSupplied),
     tokenBorrowed: mapTokenMap(raw.tokenBorrowed),
     oracleOk: raw.oracleOk === undefined ? true : Boolean(raw.oracleOk),
@@ -532,14 +535,6 @@ export class ProtocolWriter {
 
   approveCollateral(token: string, amountWei: bigint, onProgress?: OnProgress): Promise<string> {
     return this.run(token, 'approve', [PROTOCOL_ADDRESSES.pool, amountWei.toString()], 0n, onProgress);
-  }
-
-  depositCollateral(token: string, amountWei: bigint, onProgress?: OnProgress): Promise<string> {
-    return this.run(PROTOCOL_ADDRESSES.pool, 'depositCollateral', [token, amountWei.toString()], 0n, onProgress);
-  }
-
-  withdrawCollateral(token: string, amountWei: bigint, onProgress?: OnProgress): Promise<string> {
-    return this.run(PROTOCOL_ADDRESSES.pool, 'withdrawCollateral', [token, amountWei.toString()], 0n, onProgress);
   }
 
   /**

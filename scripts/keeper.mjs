@@ -73,7 +73,7 @@ function acquireLock() {
 
 // The five Auras markets the protocol registers (same list as the deploy script).
 const DEFAULT_ASSETS = [
-  { symbol: 'AURA', address: '0x63f640a9b98b6f28e06cb5cc0fce5d72b6c0eabd' },
+  { symbol: 'AURA', address: '0xc24044dccea3ba8b362e1c85fa16ddc658022269' },
   { symbol: 'NOVA', address: '0xbea7c12cba13eddd8e8ad77ff8f62fcf27736d20' },
   { symbol: 'PULSE', address: '0x50cb8d861050ad0052959e0f942c5347842346f1' },
   { symbol: 'ZEPH', address: '0xde4480220ba5793bff42fd9162954fa3fdb1acd3' },

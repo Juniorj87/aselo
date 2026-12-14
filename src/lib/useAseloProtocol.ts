@@ -38,8 +38,6 @@ export type ActionKind =
   | 'withdrawToken'
   | 'borrowToken'
   | 'repayToken'
-  | 'depositCollateral'
-  | 'withdrawCollateral'
   | 'refreshPrice'
   | 'liquidate';
 
@@ -173,7 +171,8 @@ export function useAseloProtocol() {
             asset,
             config: nextConfigs.find((cfg) => cfg.token.toLowerCase() === asset.address) ?? null,
             balance,
-            deposited: BigInt(nextPosition.collaterals[asset.address] ?? '0'),
+            // Supply is the collateral: the supplied balance backs the borrow limit.
+            deposited: nextPosition.tokenSupplied[asset.address] ?? 0n,
             supplied: nextPosition.tokenSupplied[asset.address] ?? 0n,
             borrowed: nextPosition.tokenBorrowed[asset.address] ?? 0n,
             market: tokenMarket,
@@ -330,17 +329,6 @@ export function useAseloProtocol() {
     [writer, reader, runAction, readAddress, address],
   );
 
-  const depositCollateral = useCallback(
-    async (token: string, amount: string, decimals = 18) => {
-      if (!writer) return;
-      const amountWei = parseUnits(amount, decimals);
-      if (amountWei <= 0n) return;
-      if (!(await ensureAllowance(token, amountWei, 'depositCollateral'))) return;
-      await runAction('depositCollateral', (p) => writer.depositCollateral(token, amountWei, p));
-    },
-    [writer, ensureAllowance, runAction],
-  );
-
   const supplyToken = useCallback(
     async (token: string, amount: string, decimals = 18) => {
       if (!writer) return;
@@ -373,12 +361,6 @@ export function useAseloProtocol() {
       await runAction('repayToken', (p) => writer.repayToken(token, amountWei, p));
     },
     [writer, ensureAllowance, runAction],
-  );
-
-  const withdrawCollateral = useCallback(
-    (token: string, amount: string, decimals = 18) =>
-      runAction('withdrawCollateral', (p) => writer!.withdrawCollateral(token, parseUnits(amount, decimals), p)),
-    [runAction, writer],
   );
 
   const refreshPrice = useCallback(
@@ -447,8 +429,6 @@ export function useAseloProtocol() {
     withdrawToken,
     borrowToken,
     repayToken,
-    depositCollateral,
-    withdrawCollateral,
     refreshPrice,
     liquidate,
     checkPosition,

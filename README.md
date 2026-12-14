@@ -2,7 +2,7 @@
 
 **Asset-denominated lending markets for digital capital on Asentum.**
 
-Aselo is a non-custodial lending protocol. Every supported asset has its own market. Suppliers provide that asset, borrowers take it, and the interest rate is set by how much of the market is in use. Collateral is accounted separately from lending liquidity.
+Aselo is a non-custodial lending protocol. Every supported asset has its own market. Suppliers provide that asset, borrowers take it, and the interest rate is set by how much of the market is in use. A supplied balance is also the collateral: one deposit gives both the lending rate and the borrow limit.
 
 | | |
 |---|---|
@@ -15,18 +15,19 @@ Aselo is a non-custodial lending protocol. Every supported asset has its own mar
 
 ## 1. What the protocol does
 
-Aselo separates three operations that are often confused:
+Aselo has two operations:
 
 | Operation | Effect | Earns interest |
 |---|---|---|
-| **Supply** | Places an asset into that asset's market, available to borrowers | Yes, from borrowers of the same asset |
-| **Borrow** | Takes an asset out of that asset's market, against collateral | No, the borrower pays it |
-| **Collateral** | Pledges an asset to secure debt | No. Pledged collateral is not a Supply deposit |
+| **Supply** | Places an asset into that asset's market, available to borrowers. The supplied balance is the collateral | Yes, from borrowers of the same asset |
+| **Borrow** | Takes an asset out of that asset's market against the supplied balance | No, the borrower pays it |
 
 Two rules follow from this design:
 
 1. **Markets are asset-denominated.** Supplying `AURA` funds the `AURA` market only. AURA suppliers do not earn from ASE borrowers. A market without borrowing activity has a supply APR of zero, whatever the other markets are doing.
-2. **Debt and health are aggregated.** Liquidity and debt are tracked per market, but account health values all enabled collateral and all debt in ASE. Aselo is therefore **not** a set of isolated risk pools, and it is not presented as one.
+2. **Debt and health are aggregated.** Liquidity and debt are tracked per market, but account health values every supplied balance and all debt in ASE. Aselo is therefore **not** a set of isolated risk pools, and it is not presented as one.
+
+Native `ASE` supply backs **token** borrows at 50% LTV, but it never backs an ASE borrow: ASE is the unit every other asset is priced in, so borrowing ASE against ASE supply would be self-collateralised and could never be liquidated. `borrow` therefore values the account without the ASE supply; `borrowToken` includes it.
 
 ---
 
@@ -39,7 +40,7 @@ Account
   |                             |                                     |
   |                             |-- Supply APR --------------------> Supplier index
   |                             |-- debt value at ASE price -------> Health factor
-  |-- deposit collateral -----> Collateral ledger --- liquidation power ---> Health factor
+  |-- supplied shares --------> Liquidation power -------------------> Health factor
                                 OracleManager --- TWAP + guards ---> Health factor
                                 OracleManager --- price ----------> Asset market
                                 Health factor --- HF below 1.0 ---> Partial liquidation
@@ -49,7 +50,7 @@ Account
 
 Two contracts carry the whole protocol:
 
-- **`AseloCore`** — markets, collateral, indices, rate model, caps, health factor, liquidation, bad-debt waterfall, reserves, pause.
+- **`AseloCore`** — markets, supply-backed collateral, indices, rate model, caps, health factor, liquidation, bad-debt waterfall, reserves, pause.
 - **`OracleManager`** — Auras pool registration, TWAP snapshots, deviation/staleness/liquidity guards, cached price data.
 
 ---
@@ -137,7 +138,13 @@ Interest is computed from `chain.blockTimestamp` and stored in two indices, `sup
 
 ## 5. Collateral, LTV and health factor
 
-Liquidation power of an account is the sum of collateral values, each weighted by its liquidation threshold $\lambda_i$:
+There is no separate collateral ledger. For each market $i$, the collateral amount $c_i$ is the account's supplied balance, so the same tokens earn the supply APR and carry the risk:
+
+$$
+c_i=\text{shares}_i\cdot\text{supplyIndex}_i
+$$
+
+Liquidation power of an account is the sum of those values, each weighted by its liquidation threshold $\lambda_i$:
 
 $$
 \text{LiqPower}=\sum_i c_i\cdot p_i\cdot \lambda_i
@@ -155,6 +162,7 @@ $$
 
 | Asset | LTV | Liquidation threshold $\lambda$ | Liquidation bonus | Max drop before liquidation | Max drop before bad debt |
 |---|---:|---:|---:|---:|---:|
+| ASE (native supply, token borrows only) | 50% | 65% | 5% | 23% | 47% |
 | AURA | 50% | 65% | 5% | 23% | 47% |
 | NOVA | 40% | 55% | 5% | 27% | 58% |
 | PULSE | 40% | 55% | 5% | 27% | 58% |
@@ -197,13 +205,13 @@ Prices come from Auras AMM pools quoted against native ASE. A spot price alone i
 | Maximum spot/TWAP deviation | 5% |
 | Minimum ASE-side reserve | 10,000 ASE |
 | Minimum token-side reserve | 10% of the reserve at registration |
-| Initial collateral / supply / borrow cap | 10% of the token-side reserve at registration |
+| Initial supply / borrow cap | 10% of the token-side reserve at registration |
 
 Rules that follow:
 
 - A new feed starts in `warming_up` and is **not** valid until one full TWAP window has passed. Supply works during warm-up; borrowing and collateral-risk actions stay blocked.
 - Every feed failure fails closed: stale, zero, wrong decimals, thin pool, or deviation too large.
-- During `deviation_exceeded`, liquidation values collateral at the **lower** of spot and TWAP and debt at the **higher** of the two. Borrow and collateral withdrawal stay blocked.
+- During `deviation_exceeded`, liquidation values collateral at the **lower** of spot and TWAP and debt at the **higher** of the two. Borrow and supply withdrawal stay blocked.
 - Risk-increasing transactions refresh the feeds they read, so ordinary usage keeps prices fresh.
 - Asentum has no on-chain scheduler. A contract cannot wake itself, so freshness comes from transactions and from explicit price refreshes; view calls read cached state only and never call across contracts in view context.
 

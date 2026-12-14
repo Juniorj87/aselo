@@ -128,7 +128,7 @@ describe('AseloCore rate model (Aave V3 kink)', () => {
     expect(BigInt(market.supplyApr)).toBe(0n);
 
     chain.call(auraToken, BOB, 'approve', [core, (200n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (200n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (200n * WAD).toString()]);
     chain.call(core, BOB, 'borrow', [(800n * WAD).toString()]);
 
     market = viewJson(chain, core, 'getMarketState');
@@ -160,7 +160,7 @@ describe('OracleManager (TWAP + deviation + staleness)', () => {
 
     chain.call(core, ALICE, 'supply', [], 10_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
 
     // A 20% spot move inside the 5-minute TWAP window.
     chain.advanceTime(10_000n);
@@ -202,7 +202,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
     const aliceBefore = chain.getBalance(ALICE);
     chain.call(core, ALICE, 'supply', [], 10_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (1_000n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (1_000n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (1_000n * WAD).toString()]);
 
     chain.call(core, BOB, 'borrow', [(5_000n * WAD).toString()]);
     expect(() => chain.call(core, BOB, 'borrow', [(2_100n * WAD).toString()])).toThrow(
@@ -249,7 +249,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
     const { chain, core, auraToken } = deployProtocol();
     chain.call(core, ALICE, 'supply', [], 1_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (200n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (200n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (200n * WAD).toString()]);
     chain.call(core, BOB, 'borrow', [(800n * WAD).toString()]);
 
     chain.advanceTime(YEAR_MS);
@@ -270,7 +270,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
     const { chain, core, auraToken } = deployProtocol();
     chain.call(core, ALICE, 'supply', [], 5_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
     chain.call(core, BOB, 'borrow', [(400n * WAD).toString()]);
 
     chain.call(core, BOB, 'repay', [], 150n * WAD);
@@ -283,7 +283,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
 
     chain.call(core, ALICE, 'supply', [], 10_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
     chain.call(core, BOB, 'borrow', [(700n * WAD).toString()]);
 
     // 10 ASE -> 8 ASE TWAP; HF = (100 * 8 * 0.8) / 700 = 0.914
@@ -312,7 +312,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
 
     chain.call(core, ALICE, 'supply', [], 10_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
     chain.call(core, BOB, 'borrow', [(700n * WAD).toString()]);
 
     // 10 -> 8.4 ASE is a 16% move, inside the 25% deviation limit, but it takes
@@ -355,7 +355,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
     const { chain, core, oracle, auraSwap, auraToken } = deployProtocol({ maxDeviationBps: 500 });
     chain.call(core, ALICE, 'supply', [], 10_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
     chain.call(core, BOB, 'borrow', [(700n * WAD).toString()]);
 
     chain.advanceTime(300_000n);
@@ -378,7 +378,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
 
     chain.call(core, ALICE, 'supply', [], 10_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
     chain.call(core, BOB, 'borrow', [(700n * WAD).toString()]);
 
     // Step the pool down 10 -> 2.8 ASE in <=20% moves, refreshing the TWAP each
@@ -419,7 +419,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
 
     chain.call(core, ALICE, 'supply', [], 5_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
     chain.call(core, BOB, 'borrow', [(400n * WAD).toString()]);
 
     chain.call(core, ADMIN, 'setPause', [true, true]);
@@ -433,28 +433,31 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
     expect(viewJson(chain, core, 'getUserPosition', [BOB]).borrowed).toBe((300n * WAD).toString());
   });
 
-  test('initializeMarkets is idempotent and preserves deposits on resume', () => {
+  test('initializeMarkets is idempotent and preserves supply on resume', () => {
     const { chain, core, auraToken } = deployProtocol();
 
     chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
 
     // A relaunch re-sends the same market batch; it must not duplicate or reset.
     chain.call(core, ADMIN, 'initializeMarkets', [JSON.stringify([marketJson(auraToken)])]);
 
-    const collaterals = viewJson(chain, core, 'getCollateralTokens');
-    expect(collaterals).toHaveLength(1);
-    expect(BigInt(collaterals[0].totalDeposited)).toBe(100n * WAD);
-    expect(viewJson(chain, core, 'getUserPosition', [BOB]).collaterals[auraToken]).toBe(
-      (100n * WAD).toString(),
+    const markets = viewJson(chain, core, 'getCollateralTokens');
+    expect(markets).toHaveLength(1);
+    expect(BigInt(viewJson(chain, core, 'getTokenMarketState', [auraToken]).totalSupplied)).toBe(
+      100n * WAD,
     );
+    // Supply is the collateral: the supplied balance is what backs the limit.
+    const position = viewJson(chain, core, 'getUserPosition', [BOB]);
+    expect(position.tokenSupplied[auraToken.toLowerCase()]).toBe((100n * WAD).toString());
+    expect(position.maxBorrowAse).toBe((700n * WAD).toString());
   });
 
   test('property-based fuzz: 40 random operations preserve protocol invariants', () => {
     const { chain, core, auraToken } = deployProtocol();
     chain.call(core, ALICE, 'supply', [], 20_000n * WAD);
     chain.call(auraToken, BOB, 'approve', [core, (5_000n * WAD).toString()]);
-    chain.call(core, BOB, 'depositCollateral', [auraToken, (2_000n * WAD).toString()]);
+    chain.call(core, BOB, 'supplyToken', [auraToken, (2_000n * WAD).toString()]);
 
     let seed = 0x1337beef;
     const nextRand = () => {
@@ -497,7 +500,6 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
       const { chain, core, auraToken } = deployProtocol();
       const TOK = auraToken.toLowerCase();
       chain.call(auraToken, BOB, 'approve', [core, (2_000n * WAD).toString()]);
-      chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
       chain.call(core, BOB, 'supplyToken', [auraToken, (1_000n * WAD).toString()]);
 
       const market = viewJson(chain, core, 'getTokenMarketState', [auraToken]);
@@ -510,9 +512,9 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
       expect(BigInt(pos.tokenBorrowed[TOK])).toBe(50n * WAD);
       expect(BigInt(pos.borrowed)).toBe(500n * WAD); // 50 AURA * 10 ASE
 
-      // Borrow beyond collateral LTV reverts (100 AURA * 10 * 70% = 700 ASE max).
+      // Borrow beyond the supply-backed LTV reverts (1,000 AURA * 10 * 70% = 7,000 ASE).
       expect(() =>
-        chain.call(core, BOB, 'borrowToken', [auraToken, (30n * WAD).toString()]),
+        chain.call(core, BOB, 'borrowToken', [auraToken, (800n * WAD).toString()]),
       ).toThrow('insufficient collateral LTV');
 
       chain.advanceTime(YEAR_MS);
@@ -555,7 +557,6 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
       ]);
       chain.call(auraToken, ADMIN, 'mint', [BOB, (200_000n * WAD).toString()]);
       chain.call(auraToken, BOB, 'approve', [core, (200_000n * WAD).toString()]);
-      chain.call(core, BOB, 'depositCollateral', [auraToken, (100_000n * WAD).toString()]);
       chain.call(core, BOB, 'supplyToken', [auraToken, (90_000n * WAD).toString()]);
       chain.call(core, BOB, 'borrowToken', [auraToken, (60_000n * WAD).toString()]);
       expect(() =>
@@ -580,8 +581,9 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
     // ALICE only receives AURA from the faucet-side mint in deployProtocol for BOB.
     chain.call(auraToken, ADMIN, 'mint', [ALICE, (100n * WAD).toString()]);
     chain.call(auraToken, ALICE, 'approve', [core, (100n * WAD).toString()]);
-    chain.call(core, ALICE, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
-    expect(() => chain.call(core, ALICE, 'borrowToken', [auraToken, (950n * WAD).toString()])).toThrow('risk circuit breaker');
+    chain.call(core, ALICE, 'supplyToken', [auraToken, (100n * WAD).toString()]);
+    // 1,100 AURA supplied; a 1,000 AURA borrow would take utilization past 90%.
+    expect(() => chain.call(core, ALICE, 'borrowToken', [auraToken, (1_000n * WAD).toString()])).toThrow('risk circuit breaker');
   });
 
   test('token-market bad debt is absorbed by token reserves and supplier index', () => {
@@ -598,7 +600,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
       chain.call(debtToken, ALICE, 'approve', [core, (1_000n * WAD).toString()]);
       chain.call(core, ALICE, 'supplyToken', [debtToken, (1_000n * WAD).toString()]);
       chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-      chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+      chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
       chain.call(core, BOB, 'borrowToken', [debtToken, (60n * WAD).toString()]);
 
       for (const price of [8, 6.4, 5.2, 4.2, 3.4, 2.8]) {
@@ -635,7 +637,7 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
       chain.call(debtToken, ALICE, 'approve', [core, (1_000n * WAD).toString()]);
       chain.call(core, ALICE, 'supplyToken', [debtToken, (1_000n * WAD).toString()]);
       chain.call(auraToken, BOB, 'approve', [core, (100n * WAD).toString()]);
-      chain.call(core, BOB, 'depositCollateral', [auraToken, (100n * WAD).toString()]);
+      chain.call(core, BOB, 'supplyToken', [auraToken, (100n * WAD).toString()]);
       chain.call(core, BOB, 'borrowToken', [debtToken, (60n * WAD).toString()]);
 
       // Crash AURA 10 -> 4.2 ASE in <=20% TWAP steps; NOVA stays at 10 ASE.
@@ -686,5 +688,86 @@ describe('AseloCore market, accrual, liquidation & safety', () => {
     expect(viewJson(chain, core, 'getConfig').borrowPaused).toBe(true);
     chain.call(core, ADMIN, 'setPause', [true, false]);
     expect(viewJson(chain, core, 'getConfig').borrowPaused).toBe(false);
+  });
+});
+
+describe('Native ASE supply as collateral', () => {
+  test('ASE supplied backs a token borrow but never an ASE borrow', () => {
+    const { chain, core, auraToken } = deployProtocol();
+
+    chain.call(auraToken, ADMIN, 'mint', [ALICE, (1_000n * WAD).toString()]);
+    chain.call(auraToken, ALICE, 'approve', [core, (500n * WAD).toString()]);
+    chain.call(core, ALICE, 'supplyToken', [auraToken, (200n * WAD).toString()]);
+
+    chain.call(core, BOB, 'supply', [], 1_000n * WAD);
+
+    const pos = viewJson(chain, core, 'getUserPosition', [BOB]);
+    // 1,000 ASE supply at the 50% ASE LTV.
+    expect(pos.maxBorrowAse).toBe((500n * WAD).toString());
+    // An ASE borrow may not use ASE supply as its own collateral.
+    expect(pos.maxBorrowAseNoAse).toBe('0');
+
+    // Borrowing a token works: 40 AURA at 10 ASE = 400 ASE of debt.
+    chain.call(core, BOB, 'borrowToken', [auraToken, (40n * WAD).toString()]);
+    expect(viewJson(chain, core, 'getUserPosition', [BOB]).borrowed).toBe((400n * WAD).toString());
+
+    expect(() => chain.call(core, BOB, 'borrow', [1n * WAD])).toThrow('insufficient collateral LTV');
+  });
+
+  test('supplied ASE cannot be withdrawn past its Health Factor', () => {
+    const { chain, core, auraToken } = deployProtocol();
+
+    chain.call(auraToken, ADMIN, 'mint', [ALICE, (1_000n * WAD).toString()]);
+    chain.call(auraToken, ALICE, 'approve', [core, (500n * WAD).toString()]);
+    chain.call(core, ALICE, 'supplyToken', [auraToken, (200n * WAD).toString()]);
+    chain.call(core, BOB, 'supply', [], 1_000n * WAD);
+    chain.call(core, BOB, 'borrowToken', [auraToken, (40n * WAD).toString()]);
+
+    // 400 ASE of debt needs 615 ASE of liquidation power at the 65% threshold.
+    expect(() => chain.call(core, BOB, 'withdraw', [(500n * WAD).toString()])).toThrow(
+      'withdrawal breaches health factor',
+    );
+    chain.call(core, BOB, 'withdraw', [(100n * WAD).toString()]);
+    expect(viewJson(chain, core, 'getUserPosition', [BOB]).supplied).toBe((900n * WAD).toString());
+  });
+
+  test('liquidation seizes supplied ASE when a token borrow goes underwater', () => {
+    const { chain, core, oracle, auraSwap, auraToken } = deployProtocol();
+
+    chain.call(auraToken, ADMIN, 'mint', [ALICE, (1_000n * WAD).toString()]);
+    chain.call(auraToken, ALICE, 'approve', [core, (500n * WAD).toString()]);
+    chain.call(core, ALICE, 'supplyToken', [auraToken, (200n * WAD).toString()]);
+    chain.call(core, ALICE, 'supply', [], 10_000n * WAD);
+    chain.call(core, BOB, 'supply', [], 2_000n * WAD);
+    chain.call(core, BOB, 'borrowToken', [auraToken, (90n * WAD).toString()]);
+
+    // AURA 10 -> 15 ASE in <=20% TWAP steps: debt 1,350 ASE vs 1,300 ASE of
+    // liquidation power on the 2,000 ASE supply.
+    for (const price of [12, 14.4, 15]) {
+      chain.advanceTime(300_000n);
+      chain.call(auraSwap, ADMIN, 'setPool', [
+        '1',
+        (1_000n * WAD).toString(),
+        (BigInt(Math.round(price * 10)) * 100n * WAD).toString(),
+      ]);
+      chain.call(oracle, ADMIN, 'updatePrice', [auraToken]);
+    }
+    // Let the TWAP window roll over at 15 ASE so the feed reports the full move.
+    chain.advanceTime(300_000n);
+    chain.call(oracle, ADMIN, 'updatePrice', [auraToken]);
+    chain.call(core, ALICE, 'refreshPrice', [auraToken]);
+
+    const before = viewJson(chain, core, 'getUserPosition', [BOB]);
+    expect(BigInt(before.healthFactor)).toBeLessThan(WAD);
+
+    chain.call(auraToken, ADMIN, 'mint', [LIQUIDATOR, (100n * WAD).toString()]);
+    chain.call(auraToken, LIQUIDATOR, 'approve', [core, (100n * WAD).toString()]);
+    const result = JSON.parse(
+      chain.call(core, LIQUIDATOR, 'liquidate', [BOB, '', auraToken, (30n * WAD).toString()])
+        .returnValue as string,
+    );
+    expect(BigInt(result.repaid)).toBeGreaterThan(0n);
+    expect(BigInt(result.seized)).toBeGreaterThan(0n);
+    expect(BigInt(viewJson(chain, core, 'getUserPosition', [BOB]).supplied)).toBeLessThan(2_000n * WAD);
   });
 });

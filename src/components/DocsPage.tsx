@@ -155,7 +155,8 @@ const titles: Record<SectionId, string> = {
   rates: 'Rates respond to utilization.',
   accrual: 'Interest is accrued lazily, by time.',
   supply: 'Supply earns only from its own borrowers.',
-  collateral: 'Collateral is not a deposit.',
+  collateral:
+    'Aselo has no separate collateral balance. The tokens you supply to a market are your collateral: their value, LTV and liquidation threshold decide how much you can borrow. Supplied tokens keep earning the market supply rate while they secure the debt.',
   borrow: 'Debt is capped by collateral and cash.',
   liquidation: 'Liquidation restores the Health Factor.',
   oracle: 'TWAP snapshots with staleness and deviation guards.',
@@ -171,7 +172,7 @@ const intros: Record<SectionId, string> = {
   'how-to':
     'Everything happens in four actions: connect a wallet, supply liquidity or post collateral, borrow against your Health Factor, and repay or withdraw at any time.',
   faq:
-    'Direct answers on how Aselo separates Supply from Collateral, handles Split transactions, refreshes TWAP prices, and protects solvency.',
+    'Direct answers on how Supply doubles as collateral, handles Split transactions, refreshes TWAP prices, and protects solvency.',
   architecture:
     'The protocol is two contracts: AseloCore keeps balances, indices, collateral and liquidation state. OracleManager stores validated AuraSwap price snapshots. The frontend only reads them and asks the wallet to sign.',
   accounting:
@@ -215,11 +216,11 @@ const bodies: Record<SectionId, ReactNode> = {
         <li>For ARC-20 tokens, sign the exact-amount <b>approve</b> transaction first, then sign <b>supplyToken</b>.</li>
         <li>Your position mints pool shares at the current <b>supplyIndex</b> and earns interest as borrowers pay.</li>
       </ol>
-      <h3>3. Post collateral and borrow</h3>
+      <h3>3. Borrow against that supply</h3>
       <ol className="ml-4 list-decimal space-y-1">
-        <li>In <b>Risk</b> or <b>Earn / Borrow</b>, deposit an eligible ARC-20 token into <b>Collateral</b> (approve + depositCollateral).</li>
+        <li>Your supplied ARC-20 balance is the collateral — there is no separate deposit step.</li>
         <li>If the asset oracle shows <b>stale_price</b>, click <b>Refresh price</b> first to update the TWAP snapshot.</li>
-        <li>Borrow ASE or an ARC-20 asset up to your <b>maxBorrowAse</b> (40–50% LTV depending on the collateral asset).</li>
+        <li>Borrow ASE or any ARC-20 asset up to your <b>maxBorrowAse</b> (40–50% LTV depending on the supplied asset).</li>
         <li>Keep <b>Health Factor ≥ 1.0</b>. If it drops below 1.0, partial liquidation can repay debt down to HF 1.10.</li>
       </ol>
       <h3>4. Repay and withdraw</h3>
@@ -231,10 +232,11 @@ const bodies: Record<SectionId, ReactNode> = {
   ),
   faq: (
     <>
-      <h3>Why does Collateral earn 0% Supply APR?</h3>
+      <h3>Where do I post collateral?</h3>
       <p>
-        Aselo keeps Supply and Collateral strictly separate. Supplied assets sit in the lending pool so borrowers can
-        borrow them and pay interest. Collateral is locked solely to secure your debt and cannot be lent out.
+        Nowhere separately: Supply is the collateral. A supplied balance earns that market&apos;s Supply APR and, at the
+        same time, backs your borrow limit at the asset LTV. Native ASE supply counts at 50% LTV, but only for ARC-20
+        borrows — an ASE borrow against ASE supply would be backed by itself, so Core leaves ASE supply out of that check.
       </p>
       <h3>Why do I need two transactions for ARC-20 deposits or repayments?</h3>
       <p>
@@ -266,17 +268,15 @@ const bodies: Record<SectionId, ReactNode> = {
         Testnet software. Rates are variable estimates, not guaranteed returns. Contracts, oracle feeds and liquidation
         paths have not been independently audited for production use.
       </Callout>
-      <h3>Three different positions</h3>
+      <h3>Two different positions</h3>
       <ul>
         <li>
-          <b>Supply:</b> lend an asset into that asset's market and earn a share of the interest paid by borrowers in the
-          same market.
+          <b>Supply:</b> lend an asset into that asset&apos;s market and earn a share of the interest paid by borrowers in
+          the same market. The supplied balance is also your collateral.
         </li>
         <li>
-          <b>Collateral:</b> pledge an asset to secure borrowing. Collateral alone earns no Supply APR.
-        </li>
-        <li>
-          <b>Borrow:</b> take an asset from its market. The debt grows with that market's Borrow APR.
+          <b>Borrow:</b> take an asset from its market against your supplied balance. The debt grows with that market&apos;s
+          Borrow APR.
         </li>
       </ul>
       <h3>Separation of markets</h3>
@@ -490,19 +490,21 @@ const bodies: Record<SectionId, ReactNode> = {
   ),
   collateral: (
     <>
-      <h3>Deposit</h3>
+      <h3>Collateral = supplied balance</h3>
       <p>
-        The asset leaves the wallet and is recorded as collateral. It is not added to any supply market and earns no
-        interest. A per-asset collateral cap applies.
+        Supplying an ARC-20 token adds cash to that token&apos;s market and records shares for you. Those shares are your
+        collateral: they keep earning the market Supply APR and back your borrow limit. There is no second deposit and no
+        locked collateral balance. Native ASE supply works the same way at 50% LTV, with one exception: it backs ARC-20
+        borrows only, never an ASE borrow.
       </p>
       <h3>Value</h3>
       <Formula>collateralValue (ASE) = amount × price / 1e18</Formula>
       <Formula>borrowCapacity = Σ collateralValue × LTV</Formula>
       <Formula>liquidationPower = Σ collateralValue × liquidationThreshold</Formula>
-      <h3>Withdraw collateral</h3>
+      <h3>Withdrawing supply</h3>
       <p>
         With no debt, withdrawal is free. With debt, Core requires the remaining Health Factor ≥ 1.0 and total debt ≤
-        remaining borrow capacity.
+        remaining borrow capacity, and reverts otherwise.
       </p>
       <h3>Risk parameters</h3>
       <div className="overflow-x-auto">
@@ -629,7 +631,7 @@ const bodies: Record<SectionId, ReactNode> = {
       </ul>
       <h3>What an invalid price blocks</h3>
       <p>
-        Risk-increasing actions fail closed: deposit collateral, borrow, withdraw collateral with debt. Supply and repay
+        Risk-increasing actions fail closed: borrow and withdraw with debt. Supply and repay
         do not need a price and stay open. Reads show the cached snapshot with the reason code, for example
         <b> stale_price</b> or <b>deviation_exceeded</b>.
       </p>
@@ -660,12 +662,12 @@ const bodies: Record<SectionId, ReactNode> = {
       <h3>Split Supply</h3>
       <ul>
         <li>Each row supplies into its own market and earns that market's rate in that asset.</li>
-        <li>Supplied assets are not collateral, so Split Supply adds no borrowing power.</li>
+        <li>Every row also adds borrowing power, because the supplied balance is the collateral.</li>
         <li>An empty market shows 0% Supply APR, because nobody is paying interest there.</li>
       </ul>
       <h3>Split Borrow</h3>
       <ul>
-        <li>Debt is one obligation against all collateral, but each borrowed asset accrues its own index and rate.</li>
+        <li>Debt is one obligation against all supplied balances, but each borrowed asset accrues its own index and rate.</li>
         <li>Each row is limited by the selected market's cash and borrow cap.</li>
         <li>The planner keeps 10% of free borrowing capacity unused, for price movement and rounding.</li>
         <li>Core re-checks the Health Factor on every borrow, so an estimate can still revert.</li>
@@ -717,7 +719,7 @@ const bodies: Record<SectionId, ReactNode> = {
               ['Native ASE supply cap', '100,000 ASE'],
               ['Native ASE borrow cap', '50,000 ASE'],
               ['Token markets', 'caps set per asset at deployment'],
-              ['Collateral caps', 'per asset at deployment'],
+              ['Supply caps (also the collateral limits)', 'per asset at deployment'],
               ['Maximum markets', '16'],
             ].map(([label, value]) => (
               <tr key={label} className="border-b border-[#B87A5A]/15">

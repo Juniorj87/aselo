@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   PieChart,
   RefreshCw,
+  RotateCcw,
   Settings,
   ShieldCheck,
   Wallet,
@@ -19,8 +20,8 @@ import { OverviewChart } from './OverviewChart';
 import { ChartPoint, Timeframe } from './marketModel';
 import { CollateralSnapshot, useAseloProtocol } from '../../lib/useAseloProtocol';
 import { PositionSnapshot } from '../../lib/protocol';
-import { OraclePrice, formatPlainUnits, formatUnits, parseUnits, weiToNumber } from '../../lib/protocol';
-import { DEPLOY_UI_ENABLED, PROTOCOL_ADDRESSES, RPC_URL } from '../../lib/protocolConfig';
+import { formatPlainUnits, formatUnits, parseUnits, weiToNumber } from '../../lib/protocol';
+import { clearDeployment, DEPLOY_UI_ENABLED, PROTOCOL_ADDRESSES, RPC_URL } from '../../lib/protocolConfig';
 import { DeployPanel } from './DeployPanel';
 import { SplitPlanner } from './SplitPlanner';
 import { SplitMarketInput } from '../../lib/splitPlanner';
@@ -90,8 +91,6 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
     withdrawToken,
     borrowToken,
     repayToken,
-    depositCollateral,
-    withdrawCollateral,
     refreshPrice,
     liquidate,
     checkPosition,
@@ -108,8 +107,6 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
   const [borrowAmount, setBorrowAmount] = useState('500');
   const [supplyAsset, setSupplyAsset] = useState<string>('ASE');
   const [borrowAsset, setBorrowAsset] = useState<string>('ASE');
-  const [collateralMode, setCollateralMode] = useState<'deposit' | 'withdraw'>('deposit');
-  const [collateralAmount, setCollateralAmount] = useState('10');
   const [selectedAsset, setSelectedAsset] = useState<string>(collaterals[0]?.asset.address ?? '');
   const activeCollateral =
     collaterals.find((entry) => entry.asset.address === selectedAsset) ?? collaterals[0] ?? null;
@@ -167,9 +164,8 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
   const portfolioPriceIncomplete =
     !walletBalanceAvailable ||
     !position.oracleOk ||
-    collaterals.some((entry) =>
-      (entry.balance > 0n || entry.supplied > 0n || entry.borrowed > 0n || (position.collaterals[entry.asset.address] ?? '0') !== '0') &&
-      !entry.price?.isValid,
+    collaterals.some(
+      (entry) => (entry.balance > 0n || entry.supplied > 0n || entry.borrowed > 0n) && !entry.price?.isValid,
     );
   const portfolioNetWorthAse =
     walletBalance + position.supplied + tokenSupplyValueAse + tokenWalletValueAse + position.totalCollateralAse - position.borrowed;
@@ -203,6 +199,9 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
   // the oracle price (18-dec) for token borrows).
   const freeBorrowAse =
     position.maxBorrowAse > position.borrowed ? position.maxBorrowAse - position.borrowed : 0n;
+  // ASE supply backs token borrows only, so an ASE borrow uses the smaller limit.
+  const freeAseBorrow =
+    position.maxBorrowAseNoAse > position.borrowed ? position.maxBorrowAseNoAse - position.borrowed : 0n;
   const borrowWallet = borrowCollateral ? borrowCollateral.balance : walletBalance;
   const borrowOutstanding = borrowCollateral ? borrowCollateral.borrowed : position.borrowed;
   const borrowPrice = borrowCollateral?.price ?? null;
@@ -252,8 +251,8 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                     : selectedBorrowMarket?.borrowPaused || selectedBorrowMarket?.marketPaused
                       ? 'Borrowing is paused.'
                       : null
-                : parsedBorrowWei > freeBorrowAse
-                  ? `Borrow limit reached: ${formatUnits(freeBorrowAse, 18, 2)} ASE free.`
+                : parsedBorrowWei > freeAseBorrow
+                  ? `Borrow limit reached: ${formatUnits(freeAseBorrow, 18, 2)} ASE free. ASE supply backs token borrows only.`
                   : parsedBorrowWei > market.availableLiquidity
                     ? `Only ${formatUnits(market.availableLiquidity, 18, 2)} ASE available in the pool.`
                     : null
@@ -269,31 +268,6 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                     ? `Wallet holds only ${walletBalanceAvailable ? `${formatUnits(walletBalance, 18, 2)} ASE` : 'Balance unavailable'}.`
                     : null;
   const canExecuteBorrow = deployed && connected && borrowDisabledReason === null;
-
-  const parsedCollateralWei = parseUnits(collateralAmount, activeCollateral?.asset.decimals ?? 18);
-  const canExecuteCollateral =
-    deployed &&
-    connected &&
-    activeCollateral !== null &&
-    parsedCollateralWei > 0n &&
-    (collateralMode === 'deposit'
-      ? parsedCollateralWei <= activeCollateral.balance
-      : (() => {
-          if (parsedCollateralWei > activeCollateral.deposited) return false;
-          if (position.borrowed === 0n) return true;
-          const price = activeCollateral.price;
-          if (!price?.isValid || price.price <= 0n) return false;
-          const cfg = activeCollateral.config;
-          if (!cfg) return false;
-          const removedValueAse = (parsedCollateralWei * price.price) / (10n ** BigInt(activeCollateral.asset.decimals));
-          const remainingLiqPower = position.liquidationPowerAse > (removedValueAse * cfg.liqThresholdBps) / 10_000n
-            ? position.liquidationPowerAse - (removedValueAse * cfg.liqThresholdBps) / 10_000n
-            : 0n;
-          const remainingBorrowPower = position.maxBorrowAse > (removedValueAse * cfg.ltvBps) / 10_000n
-            ? position.maxBorrowAse - (removedValueAse * cfg.ltvBps) / 10_000n
-            : 0n;
-          return remainingLiqPower >= position.borrowed && remainingBorrowPower >= position.borrowed;
-        })());
 
   const splitMarkets: SplitMarketInput[] = useMemo(() => [
     { id: 'ASE', symbol: 'ASE', decimals: 18, priceAse: WAD, walletBalance, availableLiquidity: market.availableLiquidity, remainingSupplyCap: market.supplyCap > market.totalSupplied ? market.supplyCap - market.totalSupplied : 0n, remainingBorrowCap: market.borrowCap > market.totalBorrows ? market.borrowCap - market.totalBorrows : 0n, supplyApr: market.supplyApr, borrowApr: market.borrowApr, supplyEnabled: deployed && !market.marketPaused, borrowEnabled: deployed && !market.marketPaused && !market.borrowPaused, oracleValid: true },
@@ -577,16 +551,6 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                 <button
                   type="button"
                   onClick={() => {
-                    setCollateralMode('deposit');
-                    setActiveTab('supplied');
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-line bg-chalk px-4 py-2 text-[12.5px] font-medium text-ink transition-colors hover:border-berry/60"
-                >
-                  Post Collateral
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
                     setBorrowMode('borrow');
                     setActiveTab('supplied');
                   }}
@@ -803,11 +767,10 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
               <div className="rounded-2xl border border-line-soft bg-chalk/55 p-5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="stamp text-[10.5px] text-ink/50">Asset positions</span>
-                  <span className="text-[11.5px] text-ink/45">Separate supply, debt and collateral balances</span>
+                  <span className="text-[11.5px] text-ink/45">Supply backs the borrow limit; debt sits in each market</span>
                 </div>
                 <div className="mt-3 divide-y divide-line-soft">
                   {collaterals.map((entry) => {
-                    const collateralAmount = BigInt(position.collaterals[entry.asset.address] ?? '0');
                     return (
                       <div key={entry.asset.address} className="grid grid-cols-2 gap-3 py-3 text-[12px] sm:grid-cols-4">
                         <div>
@@ -823,8 +786,10 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                           <div className="tnum mt-0.5 font-medium text-ink">{formatUnits(entry.borrowed, entry.asset.decimals, 3)}</div>
                         </div>
                         <div>
-                          <div className="text-ink/45">Collateral</div>
-                          <div className="tnum mt-0.5 font-medium text-ink">{formatUnits(collateralAmount, entry.asset.decimals, 3)}</div>
+                          <div className="text-ink/45">Value in ASE</div>
+                          <div className="tnum mt-0.5 font-medium text-ink">
+                            {formatUnits(tokenValueAse(entry.supplied, entry), 18, 3)}
+                          </div>
                         </div>
                       </div>
                     );
@@ -1056,24 +1021,15 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-chalk/60 px-4 py-3 text-[12px]">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-ink/75">
                 <span>
-                  <strong className="font-mono text-berry">1. Supply</strong> earns APR (not collateral)
+                  <strong className="font-mono text-berry">1. Supply</strong> earns APR and backs your borrow limit
                 </span>
                 <span>
-                  <strong className="font-mono text-berry">2. Collateral</strong> unlocks borrow limit
-                </span>
-                <span>
-                  <strong className="font-mono text-berry">3. Borrow</strong> draws ASE up to LTV
+                  <strong className="font-mono text-berry">2. Borrow</strong> draws any asset up to LTV
                 </span>
               </div>
-              <a
-                href="#collateral-panel"
-                className="font-mono text-[11px] uppercase tracking-wider text-berry hover:underline"
-              >
-                Jump to Collateral ↓
-              </a>
             </div>
             <div className="grid grid-cols-2 gap-3 rounded-2xl border border-line-soft bg-chalk/55 p-4 sm:grid-cols-4">
-              <div><div className="text-[10px] uppercase tracking-wider text-ink/45">Collateral</div><div className="tnum mt-1 text-[15px] font-semibold text-ink">{fmt(position.totalCollateralAse, 2)} ASE</div></div>
+              <div><div className="text-[10px] uppercase tracking-wider text-ink/45">Supply as collateral</div><div className="tnum mt-1 text-[15px] font-semibold text-ink">{fmt(position.totalCollateralAse, 2)} ASE</div></div>
               <div><div className="text-[10px] uppercase tracking-wider text-ink/45">Borrowed</div><div className="tnum mt-1 text-[15px] font-semibold text-ink">{fmt(position.borrowed, 2)} ASE</div></div>
               <div><div className="text-[10px] uppercase tracking-wider text-ink/45">Health factor</div><div className="tnum mt-1 text-[15px] font-semibold text-ink">{connected && borrowedNum > 0 ? healthFactor.toFixed(2) : '—'}</div></div>
               <div><div className="text-[10px] uppercase tracking-wider text-ink/45">Borrow capacity used</div><div className="tnum mt-1 text-[15px] font-semibold text-ink">{connected && borrowLimitNum > 0 ? `${borrowUsedPct}%` : '—'}</div></div>
@@ -1240,7 +1196,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                   <span className="stamp text-[10px]">{borrowMode === 'borrow' ? 'Borrow amount' : 'Repay amount'}</span>
                   <span className="tnum">
                     {borrowMode === 'borrow'
-                      ? `Available: ${borrowCollateral && tokenBorrowCap !== null ? formatUnits(tokenBorrowCap, borrowDecimals, 2) + ' ' + borrowSymbol : formatUnits(position.maxBorrowAse > position.borrowed ? position.maxBorrowAse - position.borrowed : 0n, 18, 2) + ' ASE'}`
+                      ? `Available: ${borrowCollateral && tokenBorrowCap !== null ? formatUnits(tokenBorrowCap, borrowDecimals, 2) + ' ' + borrowSymbol : formatUnits(freeAseBorrow, 18, 2) + ' ASE'}`
                       : `Outstanding: ${formatUnits(borrowOutstanding, borrowDecimals, 2)} ${borrowSymbol}`}
                   </span>
                 </div>
@@ -1309,8 +1265,8 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                 )}
                 {borrowMode === 'borrow' && position.totalCollateralAse === 0n && (
                   <p className="mt-2 text-[12px] text-ink/55">
-                    No collateral posted yet. Post AURA in the Collateral panel to unlock a borrow limit — Supply does
-                    not count as collateral.
+                    Nothing supplied yet. Supply a token (AURA, NOVA, PULSE, ZEPH, ORB) to unlock a borrow limit — the
+                    supplied balance is your collateral.
                   </p>
                 )}
 
@@ -1340,31 +1296,6 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
             </section>
             </div>
             </div>
-            <section id="collateral-panel" className="min-w-0">
-              <CollateralPanel
-                deployed={deployed}
-                connected={connected}
-                assets={collaterals}
-                selected={activeCollateral?.asset.address ?? ''}
-                onSelect={setSelectedAsset}
-                price={activePrice}
-                collateralMode={collateralMode}
-                setCollateralMode={setCollateralMode}
-                collateralAmount={collateralAmount}
-                setCollateralAmount={setCollateralAmount}
-                canExecute={canExecuteCollateral && !busy}
-                busy={busy}
-                onRefreshPrice={() => {
-                  if (activeCollateral) void refreshPrice(activeCollateral.asset.address);
-                }}
-                onExecute={() => {
-                  if (!activeCollateral) return;
-                  void (collateralMode === 'deposit'
-                    ? depositCollateral(activeCollateral.asset.address, collateralAmount, activeCollateral.asset.decimals)
-                    : withdrawCollateral(activeCollateral.asset.address, collateralAmount, activeCollateral.asset.decimals));
-                }}
-              />
-            </section>
             </div>
           )}
 
@@ -1425,6 +1356,24 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                       This build talks to the deployment listed below. The launcher is hidden while a deployment is
                       active so a second copy is never deployed by accident.
                     </p>
+                    {DEPLOY_UI_ENABLED && (
+                      <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!window.confirm('Forget the deployment saved in this browser and show the launcher again?')) return;
+                            clearDeployment();
+                            window.location.reload();
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line-soft bg-paper px-3.5 py-2 text-[12.5px] font-medium text-ink hover:bg-chalk"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> Reset deployment manifest
+                        </button>
+                        <span className="text-[11.5px] text-ink/50">
+                          Clears this browser only. Build variables still point at the deployment above.
+                        </span>
+                      </div>
+                    )}
                   </div>
                 ) : DEPLOY_UI_ENABLED ? (
                   <DeployPanel
@@ -1537,161 +1486,6 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
           </div>
         </div>
       </footer>
-    </div>
-  );
-}
-
-interface CollateralPanelProps {
-  deployed: boolean;
-  connected: boolean;
-  assets: CollateralSnapshot[];
-  selected: string;
-  onSelect: (address: string) => void;
-  price: OraclePrice | null;
-  collateralMode: 'deposit' | 'withdraw';
-  setCollateralMode: (mode: 'deposit' | 'withdraw') => void;
-  collateralAmount: string;
-  setCollateralAmount: (amount: string) => void;
-  canExecute: boolean;
-  onExecute: () => void;
-  onRefreshPrice: () => void;
-  busy: boolean;
-}
-
-function CollateralPanel({
-  deployed,
-  connected,
-  assets,
-  selected,
-  onSelect,
-  price,
-  collateralMode,
-  setCollateralMode,
-  collateralAmount,
-  setCollateralAmount,
-  canExecute,
-  onExecute,
-  onRefreshPrice,
-  busy,
-}: CollateralPanelProps) {
-  const active = assets.find((entry) => entry.asset.address === selected) ?? assets[0] ?? null;
-  const symbol = active?.asset.symbol ?? 'collateral';
-  const decimals = active?.asset.decimals ?? 18;
-
-  const ready = deployed && connected && Boolean(price?.isValid) && Boolean(active);
-  const blockedReason = !deployed
-    ? 'Deployment required — collateral can be posted once AseloCore is live.'
-    : !connected
-      ? 'Connect a wallet to post collateral.'
-      : !active
-        ? 'No collateral assets configured for this deployment.'
-        : `Waiting for a valid ${symbol}/ASE oracle price (${price ? price.reason : 'no feed'}).`;
-
-  return (
-    <div className="rounded-2xl border border-line-soft bg-chalk/60 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[14px] font-semibold text-ink">Collateral <span className="rounded-full border border-line-soft bg-paper px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider text-ink/50">No yield · required to borrow</span></div>
-          <p className="mt-1 max-w-[78ch] text-[12.5px] text-ink/58">
-            Collateral is the security behind your loan — your borrow limit is a share of its value, so without it
-            you cannot borrow. It earns no interest: use Supply above if you want the lending rate. Borrowers of{' '}
-            {symbol} pay suppliers in the {symbol} market; the price comes from the Auras {symbol}/ASE pool.
-          </p>
-        </div>
-        <div className="inline-flex rounded-xl border border-line-soft bg-paper p-1">
-          {(['deposit', 'withdraw'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setCollateralMode(m)}
-              className={`cursor-pointer rounded-lg px-3 py-1 text-[12px] font-medium capitalize ${
-                collateralMode === m ? 'bg-ink text-paper' : 'text-ink/60 hover:text-ink'
-              }`}
-            >
-              {m === 'deposit' ? 'Post' : 'Remove'}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {assets.map((entry) => (
-          <button
-            key={entry.asset.address}
-            type="button"
-            onClick={() => onSelect(entry.asset.address)}
-            title={entry.asset.name}
-            className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
-              entry.asset.address === active?.asset.address
-                ? 'border-ink bg-ink text-paper'
-                : 'border-line-soft bg-paper text-ink/65 hover:text-ink'
-            }`}
-          >
-            {entry.asset.symbol}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink/55">
-        <span className="tnum">
-          Wallet: {formatUnits(active?.balance ?? 0n, decimals, 4)} {symbol}
-        </span>
-        <span className="tnum">
-          Deposited: {formatUnits(active?.deposited ?? 0n, decimals, 4)} {symbol}
-        </span>
-      </div>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-ink/45">
-        <span>
-          {price && price.isValid
-            ? `Oracle ${formatUnits(price.price, 18, 4)} ASE · LTV ${active ? (Number(active.config?.ltvBps ?? BigInt(active.asset.ltvBps)) / 100).toFixed(0) : '—'}%`
-            : `Oracle ${price ? price.reason : 'no feed'}`}
-        </span>
-        <span>{active ? `${formatUnits(active.config?.cap ?? 0n, decimals, 0)} ${symbol} cap` : ''}</span>
-      </div>
-
-      {ready ? (
-        <>
-          <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-paper px-4 py-3">
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={collateralAmount}
-              onChange={(e) => setCollateralAmount(e.target.value)}
-              aria-label={`${symbol} collateral amount`}
-              className="tnum w-full bg-transparent font-[family-name:var(--font-display)] text-[1.4rem] font-semibold text-ink outline-none"
-            />
-            <span className="text-[13px] font-semibold text-ink/55">{symbol}</span>
-          </div>
-
-          {collateralMode === 'withdraw' && (active?.deposited ?? 0n) > 0n && (
-            <p className="mt-2 text-[11.5px] text-ink/45">Collateral can only be withdrawn when it leaves the position healthy.</p>
-          )}
-
-          <button
-            type="button"
-            disabled={!canExecute}
-            onClick={onExecute}
-            className="mt-4 w-full cursor-pointer rounded-xl border border-line bg-paper px-5 py-2.5 text-[13px] font-semibold text-ink transition-colors hover:bg-mist disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {collateralMode === 'deposit' ? `Post ${symbol} as collateral` : `Remove ${symbol} collateral`}
-          </button>
-        </>
-      ) : (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-line-soft bg-paper/60 px-4 py-3">
-          <p role="status" className="text-[12.5px] text-ink/55">{blockedReason}</p>
-          {deployed && connected && active && price && !price.isValid && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onRefreshPrice}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-paper px-2.5 py-1 text-[11.5px] font-medium text-ink/70 transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <RefreshCw className="h-3 w-3" /> Refresh {symbol} price
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
