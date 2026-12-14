@@ -44,7 +44,7 @@ flowchart LR
     C -->|liquidation power at ASE price| H
     O[OracleManager] -->|TWAP + guards| H
     O -->|price| M
-    H -->|HF < 1.0| L[Partial liquidation]
+    H -->|HF below 1.0| L[Partial liquidation]
     L -->|repaid debt back to market| M
     L -->|shortfall| B[Bad-debt waterfall]
 ```
