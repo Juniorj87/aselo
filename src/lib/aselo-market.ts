@@ -24,7 +24,7 @@ export const CORE_POOL_SHORT =
     : CORE_POOL_ADDRESS;
 
 /**
- * Exact rate & risk parameters from contracts/VeyraCore.js and src/lib/assets.ts.
+ * Exact rate & risk parameters from contracts/AseloCore.js and src/lib/assets.ts.
  * Base 2%, optimal utilisation 80%, slope1 8%, slope2 50%, reserve factor 10%.
  */
 export const PROTOCOL_PARAMS = {

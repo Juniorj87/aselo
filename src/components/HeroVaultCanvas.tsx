@@ -287,7 +287,7 @@ export function HeroVaultCanvas() {
         <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
       ) : (
         <div className="flex h-full w-full items-center justify-center rounded-full border border-white/10 bg-[#0b0d12]">
-          <span className="swiss-label text-[#8a93a6]">VEYRA · ASE POOL</span>
+          <span className="swiss-label text-[#8a93a6]">ASELO · ASE POOL</span>
         </div>
       )}
 

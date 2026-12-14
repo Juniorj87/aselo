@@ -1,4 +1,4 @@
-# VEYRA — Asentum Testnet Deployment & Operations
+# ASELO — Asentum Testnet Deployment & Operations
 
 ## Network
 
@@ -12,7 +12,7 @@
 
 Two contracts / five signed transactions:
 
-1. Deploy `VeyraCore`.
+1. Deploy `AseloCore`.
 2. Deploy `OracleManager`.
 3. Initialize Core with admin, oracle and caps.
 4. Initialize Oracle with admin, AuraSwap and Core.
@@ -24,7 +24,7 @@ Two contracts / five signed transactions:
 
 Deployment needs one wallet and has no second role. The connected account is the admin: it can pause, unpause, change parameters and manage reserves. Connect, sign the five setup transactions, done.
 
-The old inert `0x...0001` guardian fallback and the separate guardian role have been removed. `init` takes `(admin, oracle, supplyCap, borrowCap)` on Core and `(admin, auraSwap, core)` on Oracle. There is no `guardian`, `setGuardian` or `VEYRA_GUARDIAN`.
+The old inert `0x...0001` guardian fallback and the separate guardian role have been removed. `init` takes `(admin, oracle, supplyCap, borrowCap)` on Core and `(admin, auraSwap, core)` on Oracle. There is no `guardian`, `setGuardian` or `ASELO_GUARDIAN`.
 
 ## Oracle warm-up
 
@@ -41,7 +41,7 @@ This means the deploy panel may report contracts and markets as deployed while t
 
 ## Deployment from the app
 
-The launcher is owner-only. It appears in Settings only when the build sets `VITE_VEYRA_ALLOW_DEPLOY=1`; a user build leaves it out. Deploy once, then ship `VITE_VEYRA_POOL` and `VITE_VEYRA_ORACLE` so users only connect a wallet and trade.
+The launcher is owner-only. It appears in Settings only when the build sets `VITE_ASELO_ALLOW_DEPLOY=1`; a user build leaves it out. Deploy once, then ship `VITE_ASELO_POOL` and `VITE_ASELO_ORACLE` so users only connect a wallet and trade.
 
 1. Install/use an Asentum-native wallet.
 2. Fund it with testnet ASE from the official faucet/airdrop dashboard.

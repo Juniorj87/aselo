@@ -21,7 +21,7 @@ const PILLARS = [
   {
     title: 'Funds never leave your wallet',
     detail:
-      'VEYRA holds no keys. Supplied balances are accounting entries against your address, repayable and withdrawable by you.',
+      'ASELO holds no keys. Supplied balances are accounting entries against your address, repayable and withdrawable by you.',
   },
 ];
 
@@ -53,7 +53,7 @@ export function SecuritySection({ onOpenModal }: SecuritySectionProps) {
 
             <p className="mt-5 max-w-md text-[15px] leading-[1.65] text-ink/60">
               We are not going to print a badge and call it assurance. These are properties of the
-              chain VEYRA is built on, each one verifiable from a block explorer or the deployed
+              chain ASELO is built on, each one verifiable from a block explorer or the deployed
               source.
             </p>
 

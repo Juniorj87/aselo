@@ -28,7 +28,7 @@ export function ChainSection() {
           </div>
 
           <p className="max-w-sm text-[13.5px] leading-relaxed text-bone/55 lg:justify-self-end">
-            VEYRA settles on Asentum. Every deposit, borrow and repayment is a transaction on that
+            ASELO settles on Asentum. Every deposit, borrow and repayment is a transaction on that
             network — no bridge, no wrapped custody.
           </p>
         </div>
@@ -51,7 +51,7 @@ export function ChainSection() {
         </div>
 
         <p className="mt-9 text-[11px] text-bone/45">
-          Network parameters as published by Asentum. They describe the underlying chain, not VEYRA
+          Network parameters as published by Asentum. They describe the underlying chain, not ASELO
           protocol metrics.
         </p>
       </div>

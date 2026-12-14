@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { X, Copy, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import MagneticLink from './MagneticLink';
-import { CORE_POOL_ADDRESS } from '../../lib/veyra-market';
+import { CORE_POOL_ADDRESS } from '../../lib/aselo-market';
 
 export type DrawerSection = 'app' | 'architecture' | 'security';
 

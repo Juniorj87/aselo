@@ -25,3 +25,6 @@ PROJECT_REGISTRY.json
 LENDOS_ECONOMIC_ARCHITECTURE.md
 LENDOS_LENDING_MECHANISM_AUDIT.md
 ФАЙЛ_ОЧЕЛОВЕЧИВАНИЯ_ДЛЯ_ВСЕХ_ПРОЕКТОВ.md
+
+.vercel
+.env*

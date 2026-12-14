@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// VEYRA price keeper.
+// ASELO price keeper.
 //
 // Asentum has no on-chain scheduler (no cron contract, no automatic execution):
 // a contract cannot wake itself. Price freshness therefore comes from three
@@ -98,14 +98,14 @@ function resolveAddresses() {
   const contracts = manifest?.contracts ?? {};
   return {
     pool:
-      process.env.VEYRA_POOL ||
-      env.VITE_VEYRA_POOL ||
+      process.env.ASELO_POOL ||
+      env.VITE_ASELO_POOL ||
       contracts.core?.address ||
       contracts.pool?.address ||
       '',
     oracle:
-      process.env.VEYRA_ORACLE ||
-      env.VITE_VEYRA_ORACLE ||
+      process.env.ASELO_ORACLE ||
+      env.VITE_ASELO_ORACLE ||
       contracts.oracle?.address ||
       '',
   };
@@ -121,7 +121,7 @@ async function main() {
   acquireLock();
 
   const { pool, oracle } = resolveAddresses();
-  if (!pool || !oracle) throw new Error('no pool/oracle address: set VEYRA_POOL and VEYRA_ORACLE');
+  if (!pool || !oracle) throw new Error('no pool/oracle address: set ASELO_POOL and ASELO_ORACLE');
   const assets = DEFAULT_ASSETS;
 
   const rpc = process.env.ASENTUM_RPC || DEFAULT_RPC;

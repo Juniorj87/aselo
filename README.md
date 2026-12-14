@@ -51,7 +51,7 @@ flowchart LR
 
 Two contracts carry the whole protocol:
 
-- **`VeyraCore`** — markets, collateral, indices, rate model, caps, health factor, liquidation, bad-debt waterfall, reserves, pause.
+- **`AseloCore`** — markets, collateral, indices, rate model, caps, health factor, liquidation, bad-debt waterfall, reserves, pause.
 - **`OracleManager`** — Auras pool registration, TWAP snapshots, deviation/staleness/liquidity guards, cached price data.
 
 ---
@@ -220,9 +220,9 @@ If a liquidation cannot cover the debt, the loss is absorbed in a fixed order:
 
 | Path | Contents |
 |---|---|
-| `contracts/VeyraCore.js` | Markets, collateral, indices, kink rate model, caps, health factor, liquidation, reserves, pause |
+| `contracts/AseloCore.js` | Markets, collateral, indices, kink rate model, caps, health factor, liquidation, reserves, pause |
 | `contracts/OracleManager.js` | Pool registration, TWAP snapshots, deviation/staleness/liquidity guards |
-| `src/lib/veyra-market.ts` | Rate model, projections, health math shared by interface and tests |
+| `src/lib/aselo-market.ts` | Rate model, projections, health math shared by interface and tests |
 | `src/lib/assets.ts` | Market registry: addresses, pool ids, decimals, LTV / threshold / bonus |
 | `src/components/landing/` | Market page: live rate, capital flow, simulator, security notes |
 | `src/components/app/` | Supply, borrow, collateral, risk and liquidation workspace |

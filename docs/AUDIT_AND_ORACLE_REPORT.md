@@ -1,4 +1,4 @@
-# VEYRA — Code Audit & Asentum Integration Review
+# ASELO — Code Audit & Asentum Integration Review
 
 **Review date:** 2026-12-11  
 **Scope:** Uploaded project archive, contracts, frontend, deployment scripts, docs and local tests.  
@@ -16,7 +16,7 @@ The configured RPC host matched the SDK default (`https://testnet.asentum.com`);
 - Contract storage keys and ARC-20 owner arguments continue to use normalized hex.
 - Native balance reads are isolated from contract-state reads. A 502 no longer discards otherwise successful market/position data.
 - If the balance read fails, the app shows `Balance unavailable` and disables ASE Supply/Repay actions that require a known wallet balance; it does not silently treat the balance as zero.
-- The balance is read even before VEYRA contracts are deployed, so the user can confirm testnet ASE for gas.
+- The balance is read even before ASELO contracts are deployed, so the user can confirm testnet ASE for gas.
 
 A 502 may still occur if the public gateway is temporarily unavailable. The SDK retries 5xx responses; the UI now handles a persistent failure safely.
 
@@ -178,7 +178,7 @@ The old `coverBadDebt` and `coverTokenBadDebt` bookkeeping-only methods were rem
 **Required validation:** independently review the loss waterfall, test native and ARC-20 market insolvency, verify total on-chain token balances against `availableLiquidity`, and perform a live Testnet liquidation before any real-value use. This correction is not an independent audit.
 
 
-## VEYRA implementation review notes
+## ASELO implementation review notes
 
 - Token markets now persist their own kink-rate configuration and expose an admin `setTokenRateParams` method.
 - Reserve accrual is divided equally between protocol reserves and a segregated Safety Fund accounting balance. Bad debt consumes both before supplier-index socialization.

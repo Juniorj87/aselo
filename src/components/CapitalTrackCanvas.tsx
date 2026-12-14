@@ -142,7 +142,7 @@ function createCoinMesh(bodyHex: number, accentHex: number): THREE.Group {
   const rim = new THREE.Mesh(rimGeo, accentMat);
   group.add(rim);
 
-  // VEYRA orbital emblem on both faces
+  // ASELO orbital emblem on both faces
   for (const side of [-1, 1]) {
     const ringGeo = new THREE.TorusGeometry(0.2, 0.024, 12, 36);
     const ring = new THREE.Mesh(ringGeo, accentMat);

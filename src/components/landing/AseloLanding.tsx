@@ -14,15 +14,15 @@ import {
   calculateMarketRates,
   CORE_POOL_ADDRESS,
   type MarketActionMode,
-} from '../../lib/veyra-market';
+} from '../../lib/aselo-market';
 
-interface VeyraLandingProps {
+interface AseloLandingProps {
   onOpenApp: () => void;
   onOpenDocs: () => void;
   onOpenDocsSection?: (section: string) => void;
 }
 
-export default function VeyraLanding({ onOpenApp, onOpenDocs, onOpenDocsSection }: VeyraLandingProps) {
+export default function AseloLanding({ onOpenApp, onOpenDocs, onOpenDocsSection }: AseloLandingProps) {
   const [actionMode, setActionMode] = useState<MarketActionMode>('supply');
   const [utilisationPct, setUtilisationPct] = useState(62);
   const [copiedAddress, setCopiedAddress] = useState(false);
@@ -57,7 +57,7 @@ export default function VeyraLanding({ onOpenApp, onOpenDocs, onOpenDocsSection 
     <div className="landing-quantum relative min-h-screen bg-[#0A0A0F] text-[#F5F3EE] overflow-x-clip">
       <AuroraNoiseBackdrop />
 
-      {/* Minimal Header: VEYRA left, thin monospace links center/right */}
+      {/* Minimal Header: ASELO left, thin monospace links center/right */}
       <header className="relative z-20">
         <div className="mx-auto flex max-w-[1220px] items-center justify-between gap-6 px-6 sm:px-10 py-7">
           <a

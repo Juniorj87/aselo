@@ -1,4 +1,4 @@
-// VEYRA Core — ASE credit market + per-token markets, kinked rates, reserves,
+// ASELO Core — ASE credit market + per-token markets, kinked rates, reserves,
 // liquidation and role-separated emergency controls in ONE contract.
 // Views NEVER call E() (node rejects cross-contract calls in view context):
 // they read the oracle snapshot cached by the last transaction. Tx methods read

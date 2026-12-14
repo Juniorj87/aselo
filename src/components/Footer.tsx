@@ -1,5 +1,5 @@
 import { Github, MessageCircle, Twitter } from 'lucide-react';
-import { VeyraLogo } from './VeyraLogo';
+import { AseloLogo } from './AseloLogo';
 
 interface FooterProps {
   onOpenModal: (context: string) => void;
@@ -31,7 +31,7 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     ],
   },
   {
-    title: 'VEYRA',
+    title: 'ASELO',
     links: [
       { label: 'Docs', action: 'Documentation' },
       { label: 'Contact', action: 'Contact' },
@@ -52,7 +52,7 @@ export function Footer({ onOpenModal }: FooterProps) {
       <div className="mx-auto max-w-[1240px] px-5 pb-10 pt-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-10 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
           <div className="col-span-2 max-w-xs lg:col-span-1">
-            <VeyraLogo tone="light" />
+            <AseloLogo tone="light" />
             <p className="mt-4 text-[12.5px] leading-relaxed text-[#edf3ee]/55">
               An ASE credit market on Asentum — the post-quantum Layer 1 with JavaScript contracts and
               two-second slots.
@@ -107,7 +107,7 @@ export function Footer({ onOpenModal }: FooterProps) {
 
         <div className="mt-14 flex flex-col gap-3 border-t border-line-light pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[11.5px] text-[#edf3ee]/50">
-            &copy; {new Date().getFullYear()} VEYRA. Asentum Testnet.
+            &copy; {new Date().getFullYear()} ASELO. Asentum Testnet.
           </p>
           <p className="text-[11px] text-[#edf3ee]/40">
             Modelled figures. Nothing here is a live rate until launch.

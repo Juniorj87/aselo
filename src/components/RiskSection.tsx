@@ -28,7 +28,7 @@ const FACTS = [
     icon: KeyRound,
     title: 'Your keys stay yours',
     detail:
-      'VEYRA holds no keys. Supplied balances are accounting entries against your address, withdrawable only by you.',
+      'ASELO holds no keys. Supplied balances are accounting entries against your address, withdrawable only by you.',
   },
 ];
 

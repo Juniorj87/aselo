@@ -1,11 +1,11 @@
-// VEYRA Oracle — AuraSwap TWAP + spot deviation + staleness guard.
+// ASELO Oracle — AuraSwap TWAP + spot deviation + staleness guard.
 //
 // Asentum Hardened JS Smart Contract (no imports, no floats, no async, no `this`).
 //
 // Price discovery happens in state-changing calls only (`registerAsset`,
 // `updatePrice`). `getPriceData` is a pure storage read: the node does not allow
 // E() inside a view context ("cross-contract calls not available in this
-// context"), so a cached, validated snapshot is what views and VeyraCore read.
+// context"), so a cached, validated snapshot is what views and AseloCore read.
 // Anyone may call `updatePrice`; Core exposes the same refresh for the UI.
 
 const WAD = 1000000000000000000n; // 1e18

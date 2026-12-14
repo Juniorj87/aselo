@@ -2,7 +2,7 @@
 
 import { motion, AnimatePresence } from 'motion/react';
 import MagneticLink from './MagneticLink';
-import { type MarketActionMode, type MarketRates } from '../../lib/veyra-market';
+import { type MarketActionMode, type MarketRates } from '../../lib/aselo-market';
 
 interface HeroLendingPreviewProps {
   mode: MarketActionMode;

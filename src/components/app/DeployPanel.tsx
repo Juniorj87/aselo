@@ -24,7 +24,7 @@ interface DeployPanelProps {
 
 /**
  * Shown only while no deployment is configured. Uses the same wallet
- * connection as the header button, then deploys VeyraCore and OracleManager
+ * connection as the header button, then deploys AseloCore and OracleManager
  * and saves a resumable manifest in this browser.
  */
 export function DeployPanel({ client, account, connecting, onConnect }: DeployPanelProps) {
@@ -62,12 +62,12 @@ export function DeployPanel({ client, account, connecting, onConnect }: DeployPa
     return (
       <div className="rounded-2xl border border-line-soft bg-chalk/70 p-5">
         <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-          <Check className="h-4 w-4 text-ink" /> VEYRA contracts deployed on Asentum testnet
+          <Check className="h-4 w-4 text-ink" /> ASELO contracts deployed on Asentum testnet
         </div>
         <p className="mt-2 text-[12.5px] text-ink/55">
           Addresses and the deployment manifest are saved in this browser. Reload to trade. Another browser needs
-          them as <span className="font-mono">VITE_VEYRA_POOL</span> /{' '}
-          <span className="font-mono">VITE_VEYRA_ORACLE</span>.
+          them as <span className="font-mono">VITE_ASELO_POOL</span> /{' '}
+          <span className="font-mono">VITE_ASELO_ORACLE</span>.
         </p>
         <p className="mt-2 text-[11.5px] text-ink/55">Collateral oracle feeds require a full 5-minute TWAP window before borrowing is enabled. Supply and read-only market views are available earlier.</p>
         <div className="mt-3 rounded-xl border border-line-soft bg-paper px-3.5 py-2.5">
@@ -78,7 +78,7 @@ export function DeployPanel({ client, account, connecting, onConnect }: DeployPa
             <button
               type="button"
               onClick={() => {
-                const lines = `VITE_VEYRA_POOL=${nativeAddress(deployment.pool)}\nVITE_VEYRA_ORACLE=${nativeAddress(deployment.oracle)}`;
+                const lines = `VITE_ASELO_POOL=${nativeAddress(deployment.pool)}\nVITE_ASELO_ORACLE=${nativeAddress(deployment.oracle)}`;
                 void navigator.clipboard?.writeText(lines).catch(() => {});
                 setCopiedEnv(true);
                 setTimeout(() => setCopiedEnv(false), 1600);
@@ -89,7 +89,7 @@ export function DeployPanel({ client, account, connecting, onConnect }: DeployPa
             </button>
           </div>
           <pre className="mt-1.5 overflow-x-auto font-mono text-[11px] leading-5 text-ink/80">
-            {`VITE_VEYRA_POOL=${nativeAddress(deployment.pool)}\nVITE_VEYRA_ORACLE=${nativeAddress(deployment.oracle)}`}
+            {`VITE_ASELO_POOL=${nativeAddress(deployment.pool)}\nVITE_ASELO_ORACLE=${nativeAddress(deployment.oracle)}`}
           </pre>
           <p className="mt-1 text-[11px] text-ink/50">
             With these two lines in <span className="font-mono">.env.local</span> and a rebuild, the deployment card
@@ -98,7 +98,7 @@ export function DeployPanel({ client, account, connecting, onConnect }: DeployPa
         </div>
         <dl className="mt-4 grid gap-2 text-[12px] sm:grid-cols-2">
           {[
-            ['VeyraCore', deployment.pool],
+            ['AseloCore', deployment.pool],
             ['OracleManager', deployment.oracle],
           ].map(([label, value]) => (
             <div key={label} className="rounded-lg border border-line-soft bg-paper px-3 py-2">
@@ -118,7 +118,7 @@ export function DeployPanel({ client, account, connecting, onConnect }: DeployPa
           onClick={() => window.location.reload()}
           className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-berry px-5 py-3 text-[13px] font-semibold text-[#edf3ee] transition-colors hover:bg-berry-deep"
         >
-          <RotateCcw className="h-4 w-4" /> Reload into VEYRA
+          <RotateCcw className="h-4 w-4" /> Reload into ASELO
         </button>
       </div>
     );
@@ -131,9 +131,9 @@ export function DeployPanel({ client, account, connecting, onConnect }: DeployPa
     <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="text-[14px] font-semibold text-ink">Deploy VEYRA</div>
+          <div className="text-[14px] font-semibold text-ink">Deploy ASELO</div>
           <p className="mt-1 max-w-xl text-[12.5px] text-ink/60">
-            Two contracts, five transactions: deploy VeyraCore, deploy OracleManager, initialise both, then
+            Two contracts, five transactions: deploy AseloCore, deploy OracleManager, initialise both, then
             register {COLLATERAL_ASSETS.map((asset) => asset.symbol).join(', ')} in one market batch. Signed by
             your wallet — testnet ASE pays the gas.
           </p>

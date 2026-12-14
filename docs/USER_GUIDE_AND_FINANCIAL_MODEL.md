@@ -1,4 +1,4 @@
-# VEYRA — Product & Financial Mechanics
+# ASELO — Product & Financial Mechanics
 
 ## Network and addresses
 
@@ -149,7 +149,7 @@ This codebase is not independently audited and has not completed a real end-to-e
 - Asentum wallet integration and read-only EVM compatibility: https://www.asentum.com/docs/getting-started/wallet-integration
 - Asentum RPC endpoints: https://www.asentum.com/docs/guides/run-your-own-rpc
 - ARC-20 token guide: https://www.asentum.com/docs/guides/token-tutorial
-- Project implementation: `contracts/VeyraCore.js`, `contracts/OracleManager.js`, `src/lib/protocol.ts`, `src/lib/useVeyraProtocol.ts`.
+- Project implementation: `contracts/AseloCore.js`, `contracts/OracleManager.js`, `src/lib/protocol.ts`, `src/lib/useAseloProtocol.ts`.
 
 ## 11. Split Supply and Split Borrow planner
 
@@ -168,7 +168,7 @@ The Split planner is an off-chain allocation and estimation tool. It does not cr
 The planner is not an auto-rebalancer or investment recommendation. It does not account for token price volatility, correlation, slippage, gas costs, market depth beyond configured liquidity, or the user's tax position. A higher displayed APR is not necessarily a better risk-adjusted allocation.
 
 
-## VEYRA Safety Fund and dynamic borrowing ceiling
+## ASELO Safety Fund and dynamic borrowing ceiling
 
 The market reserve factor is split 50/50 between protocol reserves and a separately tracked Safety Fund balance. Both balances are funded only by accrued borrower interest. Bad debt consumes protocol reserves first, Safety Fund second, and then reduces supplier claims pro rata through the supply index. Any remaining deficit is recorded as insolvency and pauses new supply/borrowing for that market. The Safety Fund is not a guarantee or insurance promise.
 

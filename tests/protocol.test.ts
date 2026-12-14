@@ -8,7 +8,7 @@ const WAD = 10n ** 18n;
 const YEAR_MS = 31_536_000_000n;
 
 // Deploy exactly what the launcher sends: the compacted source.
-const CORE_SRC = compactSource(readFileSync(resolve('contracts/VeyraCore.js'), 'utf8'));
+const CORE_SRC = compactSource(readFileSync(resolve('contracts/AseloCore.js'), 'utf8'));
 const ORACLE_SRC = compactSource(readFileSync(resolve('contracts/OracleManager.js'), 'utf8'));
 
 test('compacted core source stays under the wallet gas-limit threshold', () => {
@@ -118,7 +118,7 @@ describe('Asentum view context (no E())', () => {
   });
 });
 
-describe('VeyraCore rate model (Aave V3 kink)', () => {
+describe('AseloCore rate model (Aave V3 kink)', () => {
   test('2% base, 10% at the 80% kink, 7.2% supply APR', () => {
     const { chain, core, auraToken } = deployProtocol();
 
@@ -195,7 +195,7 @@ describe('OracleManager (TWAP + deviation + staleness)', () => {
   });
 });
 
-describe('VeyraCore market, accrual, liquidation & safety', () => {
+describe('AseloCore market, accrual, liquidation & safety', () => {
   test('supply -> borrow -> accrue 365 days -> repay -> withdraw', () => {
     const { chain, core, auraToken } = deployProtocol();
 
@@ -492,7 +492,7 @@ describe('VeyraCore market, accrual, liquidation & safety', () => {
     }
   });
 
-  describe('VeyraCore per-token supply/borrow/repay/withdraw', () => {
+  describe('AseloCore per-token supply/borrow/repay/withdraw', () => {
     test('supplyToken -> borrowToken -> accrue -> partial repayToken -> withdrawToken cycle', () => {
       const { chain, core, auraToken } = deployProtocol();
       const TOK = auraToken.toLowerCase();

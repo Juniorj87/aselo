@@ -1,7 +1,7 @@
 // Resumable one-click testnet launcher.
 //
-// VEYRA ships exactly two contracts:
-//   1. VeyraCore  — market, collateral, kink rate model, liquidation, reserves,
+// ASELO ships exactly two contracts:
+//   1. AseloCore  — market, collateral, kink rate model, liquidation, reserves,
 //                    caps, pause and role controls.
 //   2. OracleManager — AuraSwap TWAP snapshots, deviation/staleness guards.
 //
@@ -19,7 +19,7 @@ import { AsentumClient } from '@asentum/connect';
 import { toHexAddress } from '@asentum/sdk';
 import { COLLATERAL_ASSETS, AURAS_AMM, MARKET_DEFAULTS, ORACLE_DEFAULTS } from './assets';
 import { Deployment, DeployManifest, RPC_URL, loadManifest, saveDeployment, saveManifest } from './protocolConfig';
-import coreSourceRaw from '../../contracts/VeyraCore.js?raw';
+import coreSourceRaw from '../../contracts/AseloCore.js?raw';
 import oracleSourceRaw from '../../contracts/OracleManager.js?raw';
 import { compactSource } from './contractSource';
 import { viewUntil } from './viewRetry';
@@ -44,7 +44,7 @@ export const DEPLOY_ACTIONS = 5;
 
 export function initialSteps(): DeployStep[] {
   return [
-    { id: 'core', label: 'VeyraCore', detail: 'Deploy the market + rate model contract', status: 'pending' },
+    { id: 'core', label: 'AseloCore', detail: 'Deploy the market + rate model contract', status: 'pending' },
     { id: 'oracle', label: 'OracleManager', detail: 'Deploy the Auras TWAP oracle', status: 'pending' },
     { id: 'coreInit', label: 'Core init', detail: `Admin, oracle, caps (${DEPLOY_ACTIONS}th tx)`, status: 'pending' },
     { id: 'oracleInit', label: 'Oracle init', detail: 'Auras AMM + core operator', status: 'pending' },

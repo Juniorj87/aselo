@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
-import { VeyraLogo } from './VeyraLogo';
+import { AseloLogo } from './AseloLogo';
 import { ActionButton } from './ui/ActionButton';
 
 interface ContextModalProps {
@@ -45,7 +45,7 @@ export function ContextModal({ context, onClose }: ContextModalProps) {
           <X className="h-4 w-4" />
         </button>
 
-        <VeyraLogo className="mb-6" />
+        <AseloLogo className="mb-6" />
 
         <span className="stamp text-berry">{context}</span>
 

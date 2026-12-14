@@ -1,7 +1,7 @@
-// VEYRA on-chain configuration.
+// ASELO on-chain configuration.
 //
 // The deployment is resolved in this order:
-//   1. build-time VITE_VEYRA_* env (a deployment made by scripts/deploy-testnet.mjs)
+//   1. build-time VITE_ASELO_* env (a deployment made by scripts/deploy-testnet.mjs)
 //   2. a deployment saved in this browser by the in-app launcher
 // When neither exists the app runs in "not deployed" mode and never invents
 // numbers: every metric is shown as unavailable instead of a demo value.
@@ -47,8 +47,8 @@ export interface Deployment {
   manifest?: DeployManifest;
 }
 
-const STORAGE_KEY = 'veyra.deployment.v1';
-const MANIFEST_KEY = 'veyra.deploy.manifest.v1';
+const STORAGE_KEY = 'aselo.deployment.v1';
+const MANIFEST_KEY = 'aselo.deploy.manifest.v1';
 const LEGACY_STORAGE_KEY = 'lendos.deployment.v1';
 const LEGACY_MANIFEST_KEY = 'lendos.deploy.manifest.v1';
 
@@ -58,21 +58,21 @@ function readEnv(key: string): string {
 }
 
 function envDeployment(): Deployment | null {
-  const pool = readEnv('VITE_VEYRA_POOL');
-  const oracle = readEnv('VITE_VEYRA_ORACLE');
+  const pool = readEnv('VITE_ASELO_POOL');
+  const oracle = readEnv('VITE_ASELO_ORACLE');
   if (!pool || !oracle) return null;
   return {
     pool,
     oracle,
-    auraSwap: readEnv('VITE_VEYRA_AURASWAP') || AURAS_AMM,
+    auraSwap: readEnv('VITE_ASELO_AURASWAP') || AURAS_AMM,
     assets: COLLATERAL_ASSETS,
-    deployedAt: readEnv('VITE_VEYRA_DEPLOYED_AT') || '',
+    deployedAt: readEnv('VITE_ASELO_DEPLOYED_AT') || '',
   };
 }
 
-// Deploying VEYRA is a one-time owner task, not a user action. The launcher
-// appears only in builds that opt in with VITE_VEYRA_ALLOW_DEPLOY=1.
-export const DEPLOY_UI_ENABLED = readEnv('VITE_VEYRA_ALLOW_DEPLOY') === '1';
+// Deploying ASELO is a one-time owner task, not a user action. The launcher
+// appears only in builds that opt in with VITE_ASELO_ALLOW_DEPLOY=1.
+export const DEPLOY_UI_ENABLED = readEnv('VITE_ASELO_ALLOW_DEPLOY') === '1';
 
 function hasLocalStorage(): boolean {
   return typeof window !== 'undefined' && Boolean(window.localStorage);
@@ -156,4 +156,4 @@ export const IS_DEPLOYED = PROTOCOL_ADDRESSES.pool.length > 0 && PROTOCOL_ADDRES
 
 /** Human-readable reason the protocol cannot be used in this build. */
 export const NOT_DEPLOYED_REASON =
-  'No VEYRA deployment yet. Connect a funded testnet wallet and launch the contracts below, or set VITE_VEYRA_POOL and VITE_VEYRA_ORACLE after running the deploy script.';
+  'No ASELO deployment yet. Connect a funded testnet wallet and launch the contracts below, or set VITE_ASELO_POOL and VITE_ASELO_ORACLE after running the deploy script.';

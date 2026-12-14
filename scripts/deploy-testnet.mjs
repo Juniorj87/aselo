@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// VEYRA testnet deployment.
+// ASELO testnet deployment.
 //
-// Deploys exactly two contracts — VeyraCore and OracleManager — to Asentum
+// Deploys exactly two contracts — AseloCore and OracleManager — to Asentum
 // Testnet (chain 1423), initialises them, registers the five Auras collateral
 // markets in one transaction, then verifies and writes deployments/testnet.json.
 //
@@ -15,7 +15,7 @@
 // Usage:
 //   node scripts/deploy-testnet.mjs
 //   node scripts/deploy-testnet.mjs --no-collateral
-//   VEYRA_RESET=1 node scripts/deploy-testnet.mjs     # ignore saved addresses
+//   ASELO_RESET=1 node scripts/deploy-testnet.mjs     # ignore saved addresses
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -131,7 +131,7 @@ function num(value) {
 }
 
 function loadSavedManifest() {
-  if (process.env.VEYRA_RESET === '1' || !existsSync(manifestPath)) return null;
+  if (process.env.ASELO_RESET === '1' || !existsSync(manifestPath)) return null;
   try {
     return JSON.parse(readFileSync(manifestPath, 'utf8'));
   } catch {
@@ -161,12 +161,12 @@ async function main() {
   const wallet = AsentumWallet.fromSecretKey(client, secretKey, publicKey, { keyless: 'auto' });
 
   const admin = toHexAddress(wallet.address);
-  const auraSwap = env('VEYRA_AURASWAP', 'ase1v0myp2de3dhj3crvkhxqlnjaw2mvp64a9efkpl');
-  const supplyCap = env('VEYRA_SUPPLY_CAP', (100_000n * WAD).toString());
-  const borrowCap = env('VEYRA_BORROW_CAP', (50_000n * WAD).toString());
+  const auraSwap = env('ASELO_AURASWAP', 'ase1v0myp2de3dhj3crvkhxqlnjaw2mvp64a9efkpl');
+  const supplyCap = env('ASELO_SUPPLY_CAP', (100_000n * WAD).toString());
+  const borrowCap = env('ASELO_BORROW_CAP', (50_000n * WAD).toString());
   const saved = loadSavedManifest();
   if (saved && (typeof saved.contracts?.core === 'string' || typeof saved.contracts?.oracle === 'string')) {
-    throw new Error('Saved manifest uses an older format. Review its addresses, then set VEYRA_RESET=1 to start a fresh deployment manifest.');
+    throw new Error('Saved manifest uses an older format. Review its addresses, then set ASELO_RESET=1 to start a fresh deployment manifest.');
   }
   if (saved?.deployer && saved.deployer !== admin) throw new Error(`Saved deployment belongs to ${saved.deployer}; use that deployer or reset the manifest.`);
   const manifest = saved ?? {
@@ -184,7 +184,7 @@ async function main() {
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   };
 
-  console.log('VEYRA testnet deployment — 2 contracts / 5 transactions');
+  console.log('ASELO testnet deployment — 2 contracts / 5 transactions');
   console.log(`  rpc      ${rpc}`);
   console.log(`  admin    ${admin}`);
   if (saved) console.log('  resume   deployments/testnet.json found; matching contracts will be reused');
@@ -198,7 +198,7 @@ async function main() {
   const chainId = await client.getChainId();
   console.log(`  chainId  ${chainId}`);
 
-  const coreSource = compactSource(source('VeyraCore.js'));
+  const coreSource = compactSource(source('AseloCore.js'));
   const oracleSource = compactSource(source('OracleManager.js'));
   if (coreSource.length >= 30_000 || oracleSource.length >= 30_000) {
     throw new Error('Compacted contract source exceeds the Asentum deployment size safety limit.');
@@ -215,7 +215,7 @@ async function main() {
           return new AsentumContract(client, recorded.address).connect(wallet);
         }
         throw new Error(
-          `${recorded.address} holds different ${label} source. Set VEYRA_RESET=1 to deploy a new contract.`,
+          `${recorded.address} holds different ${label} source. Set ASELO_RESET=1 to deploy a new contract.`,
         );
       }
       console.log(`  ${label}: recorded address ${recorded.address} has no code, redeploying`);
@@ -235,8 +235,8 @@ async function main() {
   };
 
   // 1-2. Deploy both contracts.
-  console.log('\n[1/5] VeyraCore');
-  const core = await ensureContract('core', 'VeyraCore', coreSource);
+  console.log('\n[1/5] AseloCore');
+  const core = await ensureContract('core', 'AseloCore', coreSource);
   console.log('\n[2/5] OracleManager');
   const oracle = await ensureContract('oracle', 'OracleManager', oracleSource);
 
@@ -251,7 +251,7 @@ async function main() {
     manifest.contracts.core.initialized = true;
     manifest.contracts.core.initArgs ??= [admin, oracleHex, supplyCap, borrowCap].map(String);
   } else {
-    if (coreConfig?.admin) throw new Error(`VeyraCore is already initialised with different parameters. Reset and deploy a fresh Core.`);
+    if (coreConfig?.admin) throw new Error(`AseloCore is already initialised with different parameters. Reset and deploy a fresh Core.`);
     const sent = await sendAndWait(
       'init(admin, oracle, caps)',
       await core.send('init', [admin, oracleHex, supplyCap, borrowCap]),
@@ -282,8 +282,8 @@ async function main() {
   checkpoint();
 
   // 5. Markets in one transaction.
-  const minAseReserve = env('VEYRA_ORACLE_MIN_ASE_RESERVE', (10_000n * WAD).toString());
-  const requestedCap = env('VEYRA_COLLATERAL_CAP', '');
+  const minAseReserve = env('ASELO_ORACLE_MIN_ASE_RESERVE', (10_000n * WAD).toString());
+  const requestedCap = env('ASELO_COLLATERAL_CAP', '');
   const amm = new AsentumContract(client, toHexAddress(auraSwap));
   const liveMarkets = await Promise.all(COLLATERAL_ASSETS.map(async (asset) => {
     const tokenContract = new AsentumContract(client, asset.address);
@@ -314,9 +314,9 @@ async function main() {
       capWei: capWei.toString(),
       minAssetReserveWei: derivedCap.toString(),
       poolAssetReserveWei: assetReserve.toString(),
-      minWindowMs: env('VEYRA_ORACLE_MIN_WINDOW_MS', ORACLE_DEFAULTS.minWindowMs),
-      maxStalenessMs: env('VEYRA_ORACLE_MAX_STALENESS_MS', ORACLE_DEFAULTS.maxStalenessMs),
-      maxDeviationBps: env('VEYRA_ORACLE_MAX_DEVIATION_BPS', ORACLE_DEFAULTS.maxDeviationBps),
+      minWindowMs: env('ASELO_ORACLE_MIN_WINDOW_MS', ORACLE_DEFAULTS.minWindowMs),
+      maxStalenessMs: env('ASELO_ORACLE_MAX_STALENESS_MS', ORACLE_DEFAULTS.maxStalenessMs),
+      maxDeviationBps: env('ASELO_ORACLE_MAX_DEVIATION_BPS', ORACLE_DEFAULTS.maxDeviationBps),
       minAseReserveWei: minAseReserve,
     };
   }));
@@ -431,8 +431,8 @@ async function main() {
 
   console.log('\nDeployment verified → deployments/testnet.json');
   console.log('Add these to .env.local, then rebuild the frontend:');
-  console.log(`VITE_VEYRA_POOL=${toAse1(result.contracts.core.address)}`);
-  console.log(`VITE_VEYRA_ORACLE=${toAse1(result.contracts.oracle.address)}`);
+  console.log(`VITE_ASELO_POOL=${toAse1(result.contracts.core.address)}`);
+  console.log(`VITE_ASELO_ORACLE=${toAse1(result.contracts.oracle.address)}`);
   if (collateralEnabled) {
     console.log(`# collateral markets: ${COLLATERAL_ASSETS.map((asset) => asset.symbol).join(', ')}`);
   }

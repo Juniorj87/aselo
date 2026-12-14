@@ -1,14 +1,14 @@
-interface VeyraLogoProps {
+interface AseloLogoProps {
   className?: string;
   showWordmark?: boolean;
   tone?: 'dark' | 'light';
 }
 
-export function VeyraLogo({
+export function AseloLogo({
   className = '',
   showWordmark = true,
   tone = 'dark',
-}: VeyraLogoProps) {
+}: AseloLogoProps) {
   const onDark = tone === 'dark';
 
   return (

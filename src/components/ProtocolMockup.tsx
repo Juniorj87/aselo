@@ -33,7 +33,7 @@ export function ProtocolMockup() {
             </div>
             <span className="hidden items-center gap-1.5 truncate rounded-md bg-bone/[0.08] px-2 py-1 text-[10.5px] text-bone/55 sm:inline-flex">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-              app.veyra.protocol
+              app.aselo.protocol
             </span>
           </div>
 
@@ -55,7 +55,7 @@ export function ProtocolMockup() {
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-forest text-bone">
                 <CircleDollarSign className="h-4 w-4" aria-hidden="true" />
               </span>
-              <span className="text-[12.5px] font-semibold tracking-[0.12em] text-ink">VEYRA</span>
+              <span className="text-[12.5px] font-semibold tracking-[0.12em] text-ink">ASELO</span>
             </div>
 
             <nav className="flex flex-col gap-0.5">

@@ -1,4 +1,4 @@
-# VEYRA — Risk and loss-absorption policy
+# ASELO — Risk and loss-absorption policy
 
 ## 1. Borrow capacity
 
@@ -23,7 +23,7 @@ For a position sitting exactly at its LTV limit:
 | AURA | 50% | 65% | 5% | 1.30 | −23.1% | −47.5% | 24.0% of debt | 16.3% |
 | NOVA / PULSE / ZEPH / ORB | 40% | 55% | 5% | 1.375 | −27.3% | −58.0% | 19.1% of debt | 11.1% |
 
-Reference: Aave V3 Ethereum Core (Dec 2026) runs WETH at 81% LTV / 84% LT / 5% penalty, i.e. a position at max LTV is liquidatable after a 3.6% drop and turns into bad debt near a 15% drop. VEYRA's listed assets are five low-depth Auras testnet pools without Chainlink-grade feeds, so the margins here are deliberately several times wider. A parameter change that closes that gap fails the test suite.
+Reference: Aave V3 Ethereum Core (Dec 2026) runs WETH at 81% LTV / 84% LT / 5% penalty, i.e. a position at max LTV is liquidatable after a 3.6% drop and turns into bad debt near a 15% drop. ASELO's listed assets are five low-depth Auras testnet pools without Chainlink-grade feeds, so the margins here are deliberately several times wider. A parameter change that closes that gap fails the test suite.
 
 ## 2a. Liquidation sizing
 

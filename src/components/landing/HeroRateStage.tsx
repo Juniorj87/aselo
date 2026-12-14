@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useSpring, useTransform } from 'motion/react';
 import MagneticLink from './MagneticLink';
-import { type MarketActionMode, type MarketRates } from '../../lib/veyra-market';
+import { type MarketActionMode, type MarketRates } from '../../lib/aselo-market';
 
 interface HeroRateStageProps {
   mode: MarketActionMode;

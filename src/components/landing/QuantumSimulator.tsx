@@ -8,7 +8,7 @@ import {
   formatAseAmount,
   type MarketActionMode,
   type MarketRates,
-} from '../../lib/veyra-market';
+} from '../../lib/aselo-market';
 
 interface QuantumSimulatorProps {
   mode: MarketActionMode;
@@ -384,7 +384,7 @@ export default function QuantumSimulator({
           {/* Floating Glass Bottom Bar */}
           <div className="mt-10 flex items-center justify-between px-6 py-4 backdrop-blur-xl bg-[#F5F3EE]/[0.03] shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
             <span className="text-sm font-medium tracking-[0.2em] text-[#F5F3EE]">
-              VEYRA
+              ASELO
             </span>
             <MagneticLink
               onClick={onOpenApp}

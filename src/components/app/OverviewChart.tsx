@@ -78,7 +78,7 @@ export function OverviewChart({ points, timeframe }: OverviewChartProps) {
           onMouseLeave={() => setHoveredIdx(null)}
         >
           <defs>
-            <linearGradient id="veyra-app-area" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="aselo-app-area" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#B87A5A" stopOpacity="0.18" />
               <stop offset="100%" stopColor="#B87A5A" stopOpacity="0" />
             </linearGradient>
@@ -97,7 +97,7 @@ export function OverviewChart({ points, timeframe }: OverviewChartProps) {
             />
           ))}
 
-          <path d={areaD} fill="url(#veyra-app-area)" />
+          <path d={areaD} fill="url(#aselo-app-area)" />
           <path
             d={pathD}
             fill="none"

@@ -1,10 +1,10 @@
-# VEYRA implementation status
+# ASELO implementation status
 
 Last verified in this working copy: December 2026 review session.
 
 ## Implemented and verified
 
-- Product brand is VEYRA. React entry points, logo, landing copy, contract source, deployment script and environment variable names all use the VEYRA name.
+- Product brand is ASELO. React entry points, logo, landing copy, contract source, deployment script and environment variable names all use the ASELO name.
 - Each ARC-20 market stores its own kink-rate configuration. `setTokenRateParams` updates one token market without changing native ASE or another token market.
 - Borrow transactions enforce a hard 90% post-borrow utilization ceiling on top of the cash-liquidity and Borrow Cap checks.
 - Accrued reserve income is split 50/50 between protocol reserves (`tRes`) and Safety Fund accounting (`tSafety`). The supplier index gets gross interest less the entire reserve factor.
@@ -21,7 +21,7 @@ Last verified in this working copy: December 2026 review session.
 | Production build | `npm run build` | passes (one >500 kB chunk warning) |
 | Core source size gate | part of `tests/protocol.test.ts` | compacted core 29,104 chars vs the 30,000 limit (about 900 bytes headroom) |
 | Oracle source size | same test | ~7.3 KB compacted, well under the limit |
-| Syntax | `node --check contracts/VeyraCore.js`, `node --check contracts/OracleManager.js`, `node --check scripts/deploy-testnet.mjs`, `node --check scripts/keeper.mjs` | pass |
+| Syntax | `node --check contracts/AseloCore.js`, `node --check contracts/OracleManager.js`, `node --check scripts/deploy-testnet.mjs`, `node --check scripts/keeper.mjs` | pass |
 
 Tests run on the repository harness in `tests/harness/asentumVm.ts`, not on the official Asentum VM and not on the public Testnet.
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ContextModal } from './components/ContextModal';
 import { DocsPage } from './components/DocsPage';
-import { VeyraApp } from './components/app/VeyraApp';
-import VeyraLanding from './components/landing/VeyraLanding';
+import { AseloApp } from './components/app/AseloApp';
+import AseloLanding from './components/landing/AseloLanding';
 import { applyTheme, getInitialTheme, Theme } from './components/ui/ThemeToggle';
 
 type View = 'landing' | 'app' | 'docs';
@@ -76,7 +76,7 @@ export default function App() {
   if (view === 'app') {
     return (
       <>
-        <VeyraApp
+        <AseloApp
           onBackToSite={openLanding}
           onOpenModal={handleOpenModal}
           theme={theme}
@@ -87,5 +87,5 @@ export default function App() {
     );
   }
 
-  return <VeyraLanding onOpenApp={openApp} onOpenDocs={() => openDocs()} onOpenDocsSection={openDocs} />;
+  return <AseloLanding onOpenApp={openApp} onOpenDocs={() => openDocs()} onOpenDocsSection={openDocs} />;
 }

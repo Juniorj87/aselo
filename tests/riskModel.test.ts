@@ -13,7 +13,7 @@ import { COLLATERAL_ASSETS, MARKET_DEFAULTS, ORACLE_DEFAULTS, type CollateralAss
  *
  * Aave can justify 81% LTV on WETH because of Chainlink feeds, deep DEX depth and
  * a competitive liquidation market. None of that is true for the five Auras
- * testnet pools this protocol lists, so VEYRA must sit strictly below Aave's
+ * testnet pools this protocol lists, so ASELO must sit strictly below Aave's
  * capital efficiency — these tests fail if it does not.
  */
 
@@ -23,7 +23,7 @@ const AAVE_BASELINE = {
   USDC: { ltv: 0.75, lt: 0.78, bonus: 0.045 },
 };
 
-/** Contract constant TARGET_HF = (110 * WAD) / 100 in contracts/VeyraCore.js. */
+/** Contract constant TARGET_HF = (110 * WAD) / 100 in contracts/AseloCore.js. */
 const TARGET_HF = 1.1;
 /** Minimum share of a position's debt closed to restore HF 1.10 after a liquidation. */
 const MAX_BORROW_UTILIZATION = 0.9;
@@ -158,7 +158,7 @@ describe('market-wide limits', () => {
   });
 
   test('the borrow circuit breaker ceiling matches the contract (90%)', () => {
-    // MAX_BORROW_UTILIZATION in contracts/VeyraCore.js. Kept here so a parameter
+    // MAX_BORROW_UTILIZATION in contracts/AseloCore.js. Kept here so a parameter
     // change that loosens it is a deliberate, tested decision.
     expect(MAX_BORROW_UTILIZATION).toBe(0.9);
   });

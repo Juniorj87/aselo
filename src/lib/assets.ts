@@ -1,4 +1,4 @@
-// Collateral assets accepted by VEYRA on Asentum testnet.
+// Collateral assets accepted by ASELO on Asentum testnet.
 //
 // Addresses and pool IDs are the configured Testnet registry entries. The deploy
 // flow re-reads live pool reserves and token decimals before enabling markets.

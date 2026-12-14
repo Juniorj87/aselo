@@ -1,4 +1,4 @@
-// Typed read/write layer over the deployed VEYRA contracts.
+// Typed read/write layer over the deployed ASELO contracts.
 // Reads go through @asentum/sdk (no wallet). Writes go through @asentum/connect
 // so the user signs with their own wallet extension — the app never holds keys.
 
@@ -130,7 +130,7 @@ export const EMPTY_POSITION: PositionSnapshot = {
   pricesAsOf: 0n,
 };
 
-export const WALLET_STORAGE_KEY = 'veyra.walletAddress';
+export const WALLET_STORAGE_KEY = 'aselo.walletAddress';
 const LEGACY_WALLET_STORAGE_KEY = 'lendos.walletAddress';
 
 function parseJson<T>(raw: unknown): T {

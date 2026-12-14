@@ -1,4 +1,4 @@
-// React state for a live VEYRA deployment.
+// React state for a live ASELO deployment.
 // Every displayed value comes from a contract read; nothing is simulated.
 // When no deployment is configured the hook reports `deployed: false`.
 
@@ -74,7 +74,7 @@ function emptyCollaterals(): CollateralSnapshot[] {
   }));
 }
 
-export function useVeyraProtocol() {
+export function useAseloProtocol() {
   const reader = useMemo(() => new ProtocolReader(), []);
   // One wallet client shared by the writer, the deploy launcher and the
   // silent restore — a single extension session, no competing instances.
@@ -456,4 +456,4 @@ export function useVeyraProtocol() {
   };
 }
 
-export type VeyraProtocol = ReturnType<typeof useVeyraProtocol>;
+export type AseloProtocol = ReturnType<typeof useAseloProtocol>;

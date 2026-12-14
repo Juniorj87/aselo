@@ -13,11 +13,11 @@ import {
   Wallet,
 } from 'lucide-react';
 import { toAse1 } from '@asentum/sdk';
-import { VeyraLogo } from '../VeyraLogo';
+import { AseloLogo } from '../AseloLogo';
 import { Theme, ThemeToggle } from '../ui/ThemeToggle';
 import { OverviewChart } from './OverviewChart';
 import { ChartPoint, Timeframe } from './marketModel';
-import { CollateralSnapshot, useVeyraProtocol } from '../../lib/useVeyraProtocol';
+import { CollateralSnapshot, useAseloProtocol } from '../../lib/useAseloProtocol';
 import { PositionSnapshot } from '../../lib/protocol';
 import { OraclePrice, formatPlainUnits, formatUnits, parseUnits, weiToNumber } from '../../lib/protocol';
 import { DEPLOY_UI_ENABLED, PROTOCOL_ADDRESSES, RPC_URL } from '../../lib/protocolConfig';
@@ -33,7 +33,7 @@ function formatAmountInput(input: string): string {
 
 type AppTab = 'overview' | 'portfolio' | 'risk' | 'supplied' | 'split' | 'settings';
 
-interface VeyraAppProps {
+interface AseloAppProps {
   onBackToSite: () => void;
   onOpenModal: (context: string) => void;
   theme: Theme;
@@ -63,8 +63,8 @@ function shortAddress(address: string): string {
   return native.length > 16 ? `${native.slice(0, 10)}…${native.slice(-6)}` : native;
 }
 
-export function VeyraApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: VeyraAppProps) {
-  const protocol = useVeyraProtocol();
+export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: AseloAppProps) {
+  const protocol = useAseloProtocol();
   const {
     deployed,
     address,
@@ -421,7 +421,7 @@ export function VeyraApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: Ve
         <aside className="flex flex-col justify-between border-b border-line-soft bg-chalk/70 p-4 lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-5">
           <div>
             <div className="mb-5 hidden px-2 lg:block">
-              <VeyraLogo />
+              <AseloLogo />
             </div>
 
             <nav aria-label="App sections" className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:pb-0">
@@ -473,7 +473,7 @@ export function VeyraApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: Ve
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-ink">Contracts are not deployed</div>
                 <p className="mt-0.5 max-w-xl text-[12px] text-ink/60">
-                  Balances, rates and positions stay empty until VeyraCore and OracleManager exist on Asentum
+                  Balances, rates and positions stay empty until AseloCore and OracleManager exist on Asentum
                   testnet.
                   {DEPLOY_UI_ENABLED
                     ? ' Deployment lives in Settings so it does not sit in front of the trading pages.'
@@ -1414,7 +1414,7 @@ export function VeyraApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: Ve
                 <div>
                   <div className="text-[14px] font-medium text-ink">Deployment</div>
                   <div className="mt-0.5 text-[12.5px] text-ink/55">
-                    VeyraCore and OracleManager are launched by your wallet. This is a testnet operation, not a
+                    AseloCore and OracleManager are launched by your wallet. This is a testnet operation, not a
                     trading action, so it lives here instead of on the market page.
                   </div>
                 </div>
@@ -1438,8 +1438,8 @@ export function VeyraApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: Ve
                     <div className="text-[13px] font-semibold text-ink">Deployment is not available in this build</div>
                     <p className="mt-1 text-[12.5px] text-ink/55">
                       The protocol owner deploys Aselo once and ships the addresses in the build. Users only connect a
-                      wallet and trade. Set <span className="font-mono">VITE_VEYRA_POOL</span> and{' '}
-                      <span className="font-mono">VITE_VEYRA_ORACLE</span> to point this build at a deployment.
+                      wallet and trade. Set <span className="font-mono">VITE_ASELO_POOL</span> and{' '}
+                      <span className="font-mono">VITE_ASELO_ORACLE</span> to point this build at a deployment.
                     </p>
                   </div>
                 )}
@@ -1483,7 +1483,7 @@ export function VeyraApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: Ve
                   <div className="text-[14px] font-medium text-ink">Contract addresses</div>
                   <dl className="mt-3 space-y-1.5 text-[12px]">
                     {[
-                      ['VeyraCore', PROTOCOL_ADDRESSES.pool],
+                      ['AseloCore', PROTOCOL_ADDRESSES.pool],
                       ['OracleManager', PROTOCOL_ADDRESSES.oracle],
                       ...collaterals.map(
                         (entry) => [`${entry.asset.symbol} collateral`, entry.asset.address] as [string, string],
@@ -1580,7 +1580,7 @@ function CollateralPanel({
 
   const ready = deployed && connected && Boolean(price?.isValid) && Boolean(active);
   const blockedReason = !deployed
-    ? 'Deployment required — collateral can be posted once VeyraCore is live.'
+    ? 'Deployment required — collateral can be posted once AseloCore is live.'
     : !connected
       ? 'Connect a wallet to post collateral.'
       : !active

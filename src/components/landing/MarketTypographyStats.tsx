@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   generateKinkCurvePoints,
   type MarketRates,
-} from '../../lib/veyra-market';
+} from '../../lib/aselo-market';
 
 interface MarketTypographyStatsProps {
   utilisationPct: number;

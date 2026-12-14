@@ -2,7 +2,7 @@
 
 import { FileCode2, ShieldCheck, Lock, KeyRound, Copy, Check } from 'lucide-react';
 import MagneticLink from './MagneticLink';
-import { CORE_POOL_ADDRESS, CORE_POOL_SHORT } from '../../lib/veyra-market';
+import { CORE_POOL_ADDRESS, CORE_POOL_SHORT } from '../../lib/aselo-market';
 
 interface SecurityGalleryProps {
   onOpenSecurityNotes: () => void;

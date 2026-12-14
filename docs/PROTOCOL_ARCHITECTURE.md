@@ -1,4 +1,4 @@
-# VEYRA — Protocol Architecture & Financial Model
+# ASELO — Protocol Architecture & Financial Model
 
 ## 1. Network and contract topology
 
@@ -9,7 +9,7 @@
 
 The protocol currently uses two contracts:
 
-1. **`contracts/VeyraCore.js`**
+1. **`contracts/AseloCore.js`**
    - Native ASE lending market.
    - ARC-20 supply/borrow markets for each configured token.
    - ARC-20 collateral accounting.
@@ -201,7 +201,7 @@ See:
 - `docs/DEPLOYMENT.md`
 
 
-## VEYRA risk controls — implementation scope
+## ASELO risk controls — implementation scope
 
 - Each ARC-20 lending market stores its own kink-rate configuration. Admin updates use `setTokenRateParams`; the native ASE market retains `setRateParams`.
 - The reserve factor is split equally between `tRes` (protocol reserves) and `tSafety` (segregated Safety Fund accounting). Both are accrued from actual borrower interest; the Safety Fund is not an external insurance policy.

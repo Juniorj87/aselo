@@ -173,7 +173,7 @@ const intros: Record<SectionId, string> = {
   faq:
     'Direct answers on how Aselo separates Supply from Collateral, handles Split transactions, refreshes TWAP prices, and protects solvency.',
   architecture:
-    'The protocol is two contracts: VeyraCore keeps balances, indices, collateral and liquidation state. OracleManager stores validated AuraSwap price snapshots. The frontend only reads them and asks the wallet to sign.',
+    'The protocol is two contracts: AseloCore keeps balances, indices, collateral and liquidation state. OracleManager stores validated AuraSwap price snapshots. The frontend only reads them and asks the wallet to sign.',
   accounting:
     'A supplier does not hold a fixed number. A supplier holds shares of a pool. A borrower holds debt shares. Indices translate shares into amounts, and those indices grow with accrued interest.',
   rates:
@@ -293,7 +293,7 @@ const bodies: Record<SectionId, ReactNode> = {
   ),
   architecture: (
     <>
-      <h3>VeyraCore</h3>
+      <h3>AseloCore</h3>
       <p>
         One contract holds the native ASE market plus a market per configured ARC-20 asset. It keeps supply shares, debt
         shares, supply and borrow indices, collateral balances, per-asset risk configuration, caps, reserves, the safety

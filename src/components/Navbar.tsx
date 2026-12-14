@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { motion, useScroll, useSpring } from 'motion/react';
-import { VeyraLogo } from './VeyraLogo';
+import { AseloLogo } from './AseloLogo';
 import { ActionButton } from './ui/ActionButton';
 
 interface NavbarProps {
@@ -51,8 +51,8 @@ export function Navbar({ onOpenModal }: NavbarProps) {
           aria-label="Primary navigation"
           className="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8"
         >
-          <a href="#top" aria-label="VEYRA home" className="rounded-md">
-            <VeyraLogo tone="light" />
+          <a href="#top" aria-label="ASELO home" className="rounded-md">
+            <AseloLogo tone="light" />
           </a>
 
           <div className="hidden items-center gap-9 lg:flex">

@@ -4,14 +4,14 @@ export type Theme = 'light' | 'dark';
 
 export function getInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'dark';
-  const stored = window.localStorage.getItem('veyra-theme') ?? window.localStorage.getItem('lendos-theme');
+  const stored = window.localStorage.getItem('aselo-theme') ?? window.localStorage.getItem('lendos-theme');
   if (stored === 'dark' || stored === 'light') return stored;
   return 'dark';
 }
 
 export function applyTheme(theme: Theme) {
   document.documentElement.setAttribute('data-theme', theme);
-  window.localStorage.setItem('veyra-theme', theme);
+  window.localStorage.setItem('aselo-theme', theme);
 }
 
 interface ThemeToggleProps {
