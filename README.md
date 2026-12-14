@@ -32,21 +32,19 @@ Two rules follow from this design:
 
 ## 2. Topology
 
-```mermaid
-flowchart LR
-    U[Account] -->|supply / withdraw| M[Asset market]
-    U -->|deposit collateral| C[Collateral ledger]
-    U -->|borrow / repay| M
-    M -->|utilisation U| R[Kink rate model]
-    R -->|Borrow APR| M
-    R -->|Supply APR| S[Supplier index]
-    M -->|debt value at ASE price| H[Health factor]
-    C -->|liquidation power at ASE price| H
-    O[OracleManager] -->|TWAP + guards| H
-    O -->|price| M
-    H -->|HF below 1.0| L[Partial liquidation]
-    L -->|repaid debt back to market| M
-    L -->|shortfall| B[Bad-debt waterfall]
+```
+Account
+  |-- supply / withdraw ------> Asset market ---- utilisation U ---> Kink rate model
+  |-- borrow / repay --------> Asset market <--- Borrow APR -------- Kink rate model
+  |                             |                                     |
+  |                             |-- Supply APR --------------------> Supplier index
+  |                             |-- debt value at ASE price -------> Health factor
+  |-- deposit collateral -----> Collateral ledger --- liquidation power ---> Health factor
+                                OracleManager --- TWAP + guards ---> Health factor
+                                OracleManager --- price ----------> Asset market
+                                Health factor --- HF below 1.0 ---> Partial liquidation
+                                Partial liquidation --- repaid debt back to market
+                                Partial liquidation --- shortfall ---> Bad-debt waterfall
 ```
 
 Two contracts carry the whole protocol:
