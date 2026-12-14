@@ -1,0 +1,27 @@
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+logs/
+*.tsbuildinfo
+
+# Local scratch, backups and legacy copies
+backup/
+archive/
+*.zip
+
+# Workspace tooling and internal working notes (not part of the protocol)
+.agents/
+AGENTS.md
+ALLDESIGN.md
+AUTOMATION.md
+DESIGN_ENVIRONMENT.md
+DESIGN_WORKFLOW.md
+PROJECT.md
+PROJECT_REGISTRY.json
+LENDOS_ECONOMIC_ARCHITECTURE.md
+LENDOS_LENDING_MECHANISM_AUDIT.md
+ФАЙЛ_ОЧЕЛОВЕЧИВАНИЯ_ДЛЯ_ВСЕХ_ПРОЕКТОВ.md

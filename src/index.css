@@ -1,0 +1,422 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Schibsted Grotesk", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-void: #06070a;
+  --color-obsidian: #0b0d12;
+  --color-panel: #10131a;
+  --color-platinum: #f2f4f8;
+  --color-slate: #8a93a6;
+  --color-cobalt: #3b82f6;
+  --color-cobalt-deep: #2563eb;
+  --color-cobalt-ice: #93c5fd;
+
+  --color-mist: #d7e0da;
+  --color-mist-deep: #c8d4cd;
+  --color-chalk: #e8eee9;
+  --color-paper: #edf3ee;
+  --color-ink: #0d1a15;
+  --color-ink-soft: #172822;
+  --color-berry: #e02a6b;
+  --color-berry-deep: #b81b54;
+  --color-ice: #bfe6d3;
+  --color-line: rgba(13, 26, 21, 0.16);
+  --color-line-soft: rgba(13, 26, 21, 0.09);
+  --color-line-light: rgba(231, 239, 233, 0.2);
+}
+
+html[data-theme="dark"] {
+  --color-mist: #0a0a0f;
+  --color-mist-deep: #111118;
+  --color-chalk: #12121a;
+  --color-paper: #0a0a0f;
+  --color-ink: #f5f3ee;
+  --color-ink-soft: #9e9a93;
+  --color-berry: #b87a5a;
+  --color-berry-deep: #9c6244;
+  --color-ice: #b87a5a;
+  --color-line: rgba(184, 122, 90, 0.22);
+  --color-line-soft: rgba(184, 122, 90, 0.12);
+  --color-line-light: rgba(184, 122, 90, 0.2);
+}
+
+html[data-theme="dark"] .weave {
+  background-image:
+    radial-gradient(rgba(232, 239, 233, 0.08) 0.7px, transparent 0.7px),
+    radial-gradient(rgba(232, 239, 233, 0.05) 0.7px, transparent 0.7px);
+}
+
+html[data-theme="dark"] .hero-light {
+  background:
+    radial-gradient(52% 46% at 78% 34%, rgba(23, 74, 54, 0.45), transparent 72%),
+    radial-gradient(38% 38% at 22% 8%, rgba(224, 42, 107, 0.16), transparent 70%);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--color-mist);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-synthesis-weight: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    background-color: var(--color-mist);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+
+  a {
+    text-underline-offset: 0.22em;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-mist);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(13, 26, 21, 0.22);
+    border-radius: 999px;
+    border: 2px solid var(--color-mist);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(13, 26, 21, 0.38);
+  }
+
+  ::selection {
+    background: var(--color-berry);
+    color: var(--color-paper);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-berry);
+    outline-offset: 3px;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+/* ---------- landing blackout world ---------- */
+
+.landing-blackout {
+  --color-mist: #06070a;
+  --color-mist-deep: #0b0d12;
+  --color-chalk: #0b0d12;
+  --color-paper: #10131a;
+  --color-ink: #f2f4f8;
+  --color-ink-soft: #9aa3b2;
+  --color-berry: #3b82f6;
+  --color-berry-deep: #2563eb;
+  --color-ice: #60a5fa;
+  --color-line: rgba(242, 244, 248, 0.12);
+  --color-line-soft: rgba(242, 244, 248, 0.06);
+  --color-line-light: rgba(242, 244, 248, 0.14);
+  background-color: #06070a;
+  color: #f2f4f8;
+}
+
+.landing-blackout ::selection {
+  background: #3b82f6;
+  color: #06070a;
+}
+
+.blackout-aurora {
+  background:
+    radial-gradient(56% 48% at 74% 32%, rgba(59, 130, 246, 0.14), transparent 70%),
+    radial-gradient(40% 36% at 24% 12%, rgba(56, 189, 248, 0.06), transparent 72%);
+}
+
+.blackout-grain {
+  background-image: radial-gradient(rgba(242, 244, 248, 0.045) 0.6px, transparent 0.6px);
+  background-size: 3px 3px;
+}
+
+.swiss-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* ---------- surfaces ---------- */
+
+.surface {
+  background-color: var(--color-chalk);
+  border: 1px solid var(--color-line-soft);
+  border-radius: 22px;
+}
+
+.surface-dark {
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+  border-radius: 22px;
+}
+
+.rule {
+  border-top: 1px solid var(--color-line);
+}
+
+.stamp {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.eyebrow-dot::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: var(--color-berry);
+  vertical-align: 1px;
+}
+
+/* fine woven texture, only under the hero — no grid, no gradients */
+.weave {
+  background-image:
+    radial-gradient(rgba(13, 26, 21, 0.11) 0.7px, transparent 0.7px),
+    radial-gradient(rgba(13, 26, 21, 0.07) 0.7px, transparent 0.7px);
+  background-position:
+    0 0,
+    9px 11px;
+  background-size:
+    18px 18px,
+    26px 26px;
+}
+
+.hero-light {
+  background:
+    radial-gradient(52% 46% at 78% 34%, rgba(191, 230, 211, 0.9), transparent 72%),
+    radial-gradient(38% 38% at 22% 8%, rgba(224, 42, 107, 0.14), transparent 70%);
+}
+
+/* ---------- motion ---------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.rise {
+  animation: rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: var(--len, 1000);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.draw {
+  stroke-dasharray: var(--len, 1000);
+  animation: draw 1.9s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+@keyframes orbit-dash {
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+.orbit-dash {
+  animation: orbit-dash 14s linear infinite;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.pulse-dot {
+  animation: pulse-dot 3.4s ease-in-out infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+.pulse-ring {
+  animation: pulse-ring 3.4s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .draw,
+  .orbit-dash,
+  .pulse-dot,
+  .pulse-ring {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* In-app protocol documentation typography */
+.docs-prose h3 { margin-top: 1.6rem; color: var(--color-ink); font-size: 1rem; font-weight: 650; letter-spacing: -0.02em; }
+.docs-prose p { margin-top: .55rem; }
+.docs-prose ul { margin: .65rem 0 0; padding-left: 1.2rem; list-style: disc; }
+.docs-prose li { margin: .35rem 0; padding-left: .15rem; }
+.docs-prose b { color: var(--color-ink); font-weight: 650; }
+
+/* Quantum Ledger landing styles */
+.landing-quantum {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.landing-quantum h1,
+.landing-quantum h2,
+.landing-quantum h3 {
+  font-family: inherit;
+}
+.landing-quantum .docs-prose h3,
+.landing-quantum .docs-prose b {
+  color: #f5f3ee;
+}
+
+input[type="range"].copper-scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].copper-scrub::-webkit-slider-runnable-track {
+  height: 1px;
+  background: rgba(184, 122, 90, 0.35);
+}
+
+input[type="range"].copper-scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  height: 11px;
+  width: 11px;
+  border-radius: 9999px;
+  background: #f5f3ee;
+  border: 1.5px solid #b87a5a;
+}
+
+input[type="range"].copper-scrub::-moz-range-thumb {
+  height: 11px;
+  width: 11px;
+  border-radius: 9999px;
+  background: #f5f3ee;
+  border: 1.5px solid #b87a5a;
+}
+
+@keyframes aurora-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, -3%, 0) scale(1.06);
+  }
+}
+
+@keyframes aurora-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-5%, 4%, 0) scale(1.08);
+  }
+}
+
+.aurora-pool-violet {
+  animation: aurora-drift-a 22s ease-in-out infinite;
+}
+
+.aurora-pool-copper {
+  animation: aurora-drift-b 26s ease-in-out infinite;
+}
+
+.liquid-metal-text {
+  background: linear-gradient(
+    110deg,
+    #f5f3ee 0%,
+    #f5f3ee 32%,
+    #b87a5a 48%,
+    #f5f3ee 64%,
+    #9e88b8 82%,
+    #f5f3ee 100%
+  );
+  background-size: 240% 100%;
+  background-position: 0% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  transition: background-position 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.4s ease;
+}
+
+.liquid-metal-text:hover,
+.liquid-metal-text:focus-visible {
+  color: transparent;
+  background-position: 100% 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-pool-violet,
+  .aurora-pool-copper {
+    animation: none;
+  }
+}

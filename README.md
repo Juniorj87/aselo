@@ -1,0 +1,269 @@
+# Aselo
+
+**Asset-denominated lending markets for digital capital on Asentum.**
+
+Aselo is a non-custodial lending protocol. Every supported asset has its own market. Suppliers provide that asset, borrowers take it, and the interest rate is set by how much of the market is in use. Collateral is accounted separately from lending liquidity.
+
+| | |
+|---|---|
+| Network | Asentum public Testnet, chain ID `1423` |
+| Contracts | Native Asentum JavaScript contracts (not EVM bytecode) |
+| Markets | Native `ASE` + five `ARC-20` assets (AURA, NOVA, PULSE, ZEPH, ORB) |
+| Status | Testnet. No audits for production. Mainnet not approved. |
+
+---
+
+## 1. What the protocol does
+
+Aselo separates three operations that are often confused:
+
+| Operation | Effect | Earns interest |
+|---|---|---|
+| **Supply** | Places an asset into that asset's market, available to borrowers | Yes, from borrowers of the same asset |
+| **Borrow** | Takes an asset out of that asset's market, against collateral | No, the borrower pays it |
+| **Collateral** | Pledges an asset to secure debt | No. Pledged collateral is not a Supply deposit |
+
+Two rules follow from this design:
+
+1. **Markets are asset-denominated.** Supplying `AURA` funds the `AURA` market only. AURA suppliers do not earn from ASE borrowers. A market without borrowing activity has a supply APR of zero, whatever the other markets are doing.
+2. **Debt and health are aggregated.** Liquidity and debt are tracked per market, but account health values all enabled collateral and all debt in ASE. Aselo is therefore **not** a set of isolated risk pools, and it is not presented as one.
+
+---
+
+## 2. Topology
+
+```mermaid
+flowchart LR
+    U[Account] -->|supply / withdraw| M[Asset market]
+    U -->|deposit collateral| C[Collateral ledger]
+    U -->|borrow / repay| M
+    M -->|utilisation U| R[Kink rate model]
+    R -->|Borrow APR| M
+    R -->|Supply APR| S[Supplier index]
+    M -->|debt value at ASE price| H[Health factor]
+    C -->|liquidation power at ASE price| H
+    O[OracleManager] -->|TWAP + guards| H
+    O -->|price| M
+    H -->|HF < 1.0| L[Partial liquidation]
+    L -->|repaid debt back to market| M
+    L -->|shortfall| B[Bad-debt waterfall]
+```
+
+Two contracts carry the whole protocol:
+
+- **`VeyraCore`** — markets, collateral, indices, rate model, caps, health factor, liquidation, bad-debt waterfall, reserves, pause.
+- **`OracleManager`** — Auras pool registration, TWAP snapshots, deviation/staleness/liquidity guards, cached price data.
+
+---
+
+## 3. Interest rate model
+
+The rate is a function of utilisation only. All published values are **nominal APR**; the interface must not present the contract APR as a guaranteed APY.
+
+Utilisation of a market:
+
+$$
+U=\frac{\text{totalBorrowed}}{\text{availableLiquidity}+\text{totalBorrowed}}
+$$
+
+Two slopes with a kink at the optimal utilisation $U^{*}=80\%$:
+
+$$
+\text{Borrow APR}(U)=
+\begin{cases}
+\text{Base}+\dfrac{U}{U^{*}}\cdot S_1, & U \le U^{*}\\[2mm]
+\text{Base}+S_1+\dfrac{U-U^{*}}{1-U^{*}}\cdot S_2, & U > U^{*}
+\end{cases}
+$$
+
+| Parameter | Symbol | Value |
+|---|---|---:|
+| Base borrow APR | Base | 2.00% |
+| Optimal utilisation | $U^{*}$ | 80% |
+| Slope 1 | $S_1$ | 8.00% |
+| Slope 2 | $S_2$ | 50.00% |
+| Maximum borrow APR | — | 100% |
+| Reserve factor | $r$ | 10% |
+| Borrow-utilisation circuit breaker | — | 90% |
+
+Supplier rate:
+
+$$
+\text{Supply APR}= \text{Borrow APR}\cdot U\cdot (1-r)
+$$
+
+Worked examples with the test parameters:
+
+| $U$ | Borrow APR | Supply APR |
+|---:|---:|---:|
+| 40% | 2% + 8%·0.50 = **6.00%** | 6.00% · 0.40 · 0.90 = **2.16%** |
+| 80% | 2% + 8%·1.00 = **10.00%** | 10.00% · 0.80 · 0.90 = **7.20%** |
+| 90% | 2% + 8% + 50%·0.50 = **35.00%** | 35.00% · 0.90 · 0.90 = **28.35%** |
+| 100% | 2% + 8% + 50%·1.00 = **60.00%** | 60.00% · 1.00 · 0.90 = **54.00%** |
+
+The curve is the whole risk design: below the kink the rate rises gently and borrowing stays cheap; above the kink it rises steeply, which pays suppliers for the added liquidity risk and pushes borrowers to repay. A hard ceiling at 90% utilisation stops new borrowing before a market can be drained.
+
+Interest is split before it reaches suppliers:
+
+$$
+\begin{aligned}
+\text{Gross} &= \text{Borrowed}\cdot\text{Borrow APR}\cdot\frac{\Delta t}{\text{year}}\\
+\text{ReservePortion} &= \text{Gross}\cdot r\\
+\text{SupplierInterest} &= \text{Gross}-\text{ReservePortion}
+\end{aligned}
+$$
+
+The reserve portion is divided equally between protocol reserves and a segregated Safety Fund. Suppliers are credited only with `SupplierInterest`; crediting gross interest and the reserve at the same time would double-count the same claim.
+
+---
+
+## 4. Accrual and precision
+
+Interest is computed from `chain.blockTimestamp` and stored in two indices, `supplyIndex` and `borrowIndex`. There is no per-user loop and no scheduled payout transaction: a balance grows because the index grows.
+
+- Read calls project the current index without writing state.
+- State-changing calls persist the projection first, then apply the operation.
+- The protocol does not need a scheduler or cron job to be correct.
+- Amounts are `BigInt` decimal strings on a fixed-point scale of $10^{18}$.
+- Rounding always favours the protocol: supply shares down, debt shares up, withdrawal shares up, repayment shares down.
+
+---
+
+## 5. Collateral, LTV and health factor
+
+Liquidation power of an account is the sum of collateral values, each weighted by its liquidation threshold $\lambda_i$:
+
+$$
+\text{LiqPower}=\sum_i c_i\cdot p_i\cdot \lambda_i
+\qquad
+\text{Debt}=\sum_j d_j\cdot p_j
+\qquad
+\text{HF}=\frac{\text{LiqPower}}{\text{Debt}}
+$$
+
+Borrowing is allowed while $\text{HF} \ge 1$ and the requested amount does not exceed the LTV-weighted capacity:
+
+$$
+\text{MaxBorrow}=\sum_i c_i\cdot p_i\cdot \text{LTV}_i
+$$
+
+| Asset | LTV | Liquidation threshold $\lambda$ | Liquidation bonus | Max drop before liquidation | Max drop before bad debt |
+|---|---:|---:|---:|---:|---:|
+| AURA | 50% | 65% | 5% | 23% | 47% |
+| NOVA | 40% | 55% | 5% | 27% | 58% |
+| PULSE | 40% | 55% | 5% | 27% | 58% |
+| ZEPH | 40% | 55% | 5% | 27% | 58% |
+| ORB | 40% | 55% | 5% | 27% | 58% |
+
+The drop columns are computed from the parameters, not measured: a position at maximum LTV survives a price fall of $1-\text{LTV}/\lambda$ before it becomes liquidatable, and $1-\text{LTV}/(\lambda(1+\text{bonus}))$ before the collateral no longer covers the debt.
+
+---
+
+## 6. Liquidation
+
+A position is liquidatable when $\text{HF} < 1.0$. Aselo does not use a blanket 50% or 100% close factor. It repays only the debt needed to lift the health factor back to the target $\tau = 1.10$, capped at the full debt.
+
+With $k=\lambda\,(1+\text{bonus})$, the repayment $R$ solves:
+
+$$
+\frac{\text{LiqPower}-R\cdot k}{\text{Debt}-R}=\tau
+\qquad\Longrightarrow\qquad
+R=\frac{\text{LiqPower}-\tau\cdot \text{Debt}}{k-\tau}
+$$
+
+Consequences:
+
+- A position just below the threshold is only partly closed and keeps most of its collateral.
+- A deeply underwater position can be closed down to the last unit of debt.
+- The liquidator repays the debt and receives collateral worth $R\cdot k$, i.e. the repaid value plus the bonus.
+- Repaid principal returns to that market's available liquidity, so suppliers can withdraw again. Regression tests assert this for native and token debt separately.
+
+---
+
+## 7. Prices and oracle guards
+
+Prices come from Auras AMM pools quoted against native ASE. A spot price alone is not accepted as a price feed.
+
+| Guard | Testnet value |
+|---|---:|
+| Minimum TWAP window | 5 minutes |
+| Maximum cached staleness | 2 hours |
+| Maximum spot/TWAP deviation | 5% |
+| Minimum ASE-side reserve | 10,000 ASE |
+| Minimum token-side reserve | 10% of the reserve at registration |
+| Initial collateral / supply / borrow cap | 10% of the token-side reserve at registration |
+
+Rules that follow:
+
+- A new feed starts in `warming_up` and is **not** valid until one full TWAP window has passed. Supply works during warm-up; borrowing and collateral-risk actions stay blocked.
+- Every feed failure fails closed: stale, zero, wrong decimals, thin pool, or deviation too large.
+- During `deviation_exceeded`, liquidation values collateral at the **lower** of spot and TWAP and debt at the **higher** of the two. Borrow and collateral withdrawal stay blocked.
+- Risk-increasing transactions refresh the feeds they read, so ordinary usage keeps prices fresh.
+- Asentum has no on-chain scheduler. A contract cannot wake itself, so freshness comes from transactions and from explicit price refreshes; view calls read cached state only and never call across contracts in view context.
+
+---
+
+## 8. Bad-debt waterfall
+
+If a liquidation cannot cover the debt, the loss is absorbed in a fixed order:
+
+1. Accrued **protocol reserves**.
+2. The **Safety Fund**.
+3. A pro-rata **supplier-index haircut**.
+4. Residual insolvency — new supply and borrowing for that market pause; withdrawals and repayments stay available subject to liquidity.
+
+`socializedLoss` reports cumulative supplier losses, `insolvent` reports the residual. Reserves are accounting, not insurance, and do not guarantee full coverage.
+
+---
+
+## 9. Contracts and repository layout
+
+| Path | Contents |
+|---|---|
+| `contracts/VeyraCore.js` | Markets, collateral, indices, kink rate model, caps, health factor, liquidation, reserves, pause |
+| `contracts/OracleManager.js` | Pool registration, TWAP snapshots, deviation/staleness/liquidity guards |
+| `src/lib/veyra-market.ts` | Rate model, projections, health math shared by interface and tests |
+| `src/lib/assets.ts` | Market registry: addresses, pool ids, decimals, LTV / threshold / bonus |
+| `src/components/landing/` | Market page: live rate, capital flow, simulator, security notes |
+| `src/components/app/` | Supply, borrow, collateral, risk and liquidation workspace |
+| `docs/PROTOCOL_ARCHITECTURE.md` | Full architecture and financial model |
+| `docs/SAFETY_MODEL.md` | Risk controls and failure behaviour |
+| `docs/AUDIT_AND_ORACLE_REPORT.md` | Code audit and Asentum integration review |
+
+---
+
+## 10. Live Testnet deployment
+
+Deployed 2026-12-13 on Asentum public Testnet, chain ID `1423`.
+
+| Contract | Address |
+|---|---|
+| Core pool | `ase17h5k88glvz20wkx7v0pf4ev87cuquj9gc90fle` |
+| OracleManager | `ase1q97l2t53e75mttu3w7xuvj0x4am622e4fn7h8t` |
+| Auras AMM | `ase1v0myp2de3dhj3crvkhxqlnjaw2mvp64a9efkpl` |
+
+Hex form of the core pool, used for contract calls and storage keys: `0xf5e9639d1f6094f758de63c29ae587f6380e48a8`. Asentum addresses are native `ase1...` accounts; the `0x...` strings are normalised Asentum addresses, not Ethereum deployments.
+
+---
+
+## 11. Limitations
+
+Stated plainly, because a lending protocol that hides its assumptions is a trap.
+
+- **Not audited for production.** Parameters are conservative Testnet defaults.
+- **Mainnet not approved.** Governance is a single admin role; there is no multisig or timelock.
+- **Cross-collateral is enabled.** Debt and collateral are valued account-wide in ASE, so markets are not isolated.
+- **One price source.** A single AMM family per asset. There is no secondary feed and no documented incident process for a sustained feed failure.
+- **No on-chain scheduler.** Oracle freshness depends on transactions and explicit refreshes.
+- **Test harness, not the network.** Protocol tests run against a project-local VM model. They do not prove behaviour on the live chain.
+- **APR is not APY.** Realised return depends on utilisation over time, repayments, available liquidity and losses.
+
+---
+
+## 12. Further reading
+
+- [`docs/PROTOCOL_ARCHITECTURE.md`](docs/PROTOCOL_ARCHITECTURE.md) — contracts, rate model, oracle policy, liquidation accounting
+- [`docs/SAFETY_MODEL.md`](docs/SAFETY_MODEL.md) — risk controls and what happens when they fire
+- [`docs/USER_GUIDE_AND_FINANCIAL_MODEL.md`](docs/USER_GUIDE_AND_FINANCIAL_MODEL.md) — operations and financial mechanics
+- [`docs/AUDIT_AND_ORACLE_REPORT.md`](docs/AUDIT_AND_ORACLE_REPORT.md) — audit findings
+- [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) — what is implemented and verified
