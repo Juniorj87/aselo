@@ -71,7 +71,7 @@ Two slopes with a kink at the optimal utilisation $U^{*}=80\%$:
 $$
 \text{Borrow APR}(U)=
 \begin{cases}
-\text{Base}+\dfrac{U}{U^{*}}\cdot S_1, & U \le U^{*}\\[2mm]
+\text{Base}+\dfrac{U}{U^{*}}\cdot S_1, & U \le U^{*}\\
 \text{Base}+S_1+\dfrac{U-U^{*}}{1-U^{*}}\cdot S_2, & U > U^{*}
 \end{cases}
 $$
