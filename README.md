@@ -68,12 +68,16 @@ $$
 
 Two slopes with a kink at the optimal utilisation $U^{*}=80\%$:
 
+For $U \le U^{*}$ (below the kink):
+
 $$
-\text{Borrow APR}(U)=
-\begin{cases}
-\text{Base}+\dfrac{U}{U^{*}}\cdot S_1, & U \le U^{*}\\
-\text{Base}+S_1+\dfrac{U-U^{*}}{1-U^{*}}\cdot S_2, & U > U^{*}
-\end{cases}
+\text{Borrow APR}(U) = \text{Base} + \frac{U}{U^{*}} \cdot S_1
+$$
+
+For $U > U^{*}$ (above the kink):
+
+$$
+\text{Borrow APR}(U) = \text{Base} + S_1 + \frac{U - U^{*}}{1 - U^{*}} \cdot S_2
 $$
 
 | Parameter | Symbol | Value |
@@ -106,11 +110,15 @@ The curve is the whole risk design: below the kink the rate rises gently and bor
 Interest is split before it reaches suppliers:
 
 $$
-\begin{aligned}
-\text{Gross} &= \text{Borrowed}\cdot\text{Borrow APR}\cdot\frac{\Delta t}{\text{year}}\\
-\text{ReservePortion} &= \text{Gross}\cdot r\\
-\text{SupplierInterest} &= \text{Gross}-\text{ReservePortion}
-\end{aligned}
+\text{Gross} = \text{Borrowed} \cdot \text{Borrow APR} \cdot \frac{\Delta t}{\text{year}}
+$$
+
+$$
+\text{ReservePortion} = \text{Gross} \cdot r
+$$
+
+$$
+\text{SupplierInterest} = \text{Gross} - \text{ReservePortion}
 $$
 
 The reserve portion is divided equally between protocol reserves and a segregated Safety Fund. Suppliers are credited only with `SupplierInterest`; crediting gross interest and the reserve at the same time would double-count the same claim.
