@@ -232,11 +232,55 @@ function mapCollateral(raw: Record<string, unknown>): CollateralConfig {
   };
 }
 
+function isRateLimitError(err: unknown): number | null {
+  if (!err || typeof err !== 'object') return null;
+  const record = err as { status?: unknown; code?: unknown; retryAfterMs?: unknown; message?: unknown };
+  if (record.status === 429 || record.code === 'RATE_LIMITED') {
+    const ms = Number(record.retryAfterMs);
+    return Number.isFinite(ms) && ms > 0 ? ms : 1100;
+  }
+  const msg = typeof record.message === 'string' ? record.message : '';
+  if (msg.includes('429') || msg.includes('RATE_LIMITED') || msg.includes('slow down')) {
+    return 1100;
+  }
+  return null;
+}
+
 export class ProtocolReader {
   private readonly client: ReadClient;
+  private active = 0;
+  private readonly queue: Array<() => void> = [];
+  private readonly maxConcurrent = 2;
 
   constructor(rpc = RPC_URL) {
     this.client = new ReadClient(rpc, { expectedChainId: TESTNET_CHAIN_ID });
+  }
+
+  private async schedule<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active >= this.maxConcurrent) {
+      await new Promise<void>((resolve) => this.queue.push(resolve));
+    }
+    this.active++;
+    try {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          return await fn();
+        } catch (err) {
+          const waitMs = isRateLimitError(err);
+          if (waitMs === null || attempt === 3) throw err;
+          await new Promise<void>((resolve) => setTimeout(resolve, waitMs + attempt * 250));
+        }
+      }
+      throw new Error('unreachable');
+    } finally {
+      this.active--;
+      const next = this.queue.shift();
+      if (next) next();
+    }
+  }
+
+  private view<T>(address: string, method: string, args?: unknown[]): Promise<T> {
+    return this.schedule(() => this.client.view<T>(address, method, args));
   }
 
   get rpc(): string {
@@ -244,19 +288,19 @@ export class ProtocolReader {
   }
 
   async getMarket(): Promise<MarketSnapshot> {
-    const raw = await this.client.view<Record<string, unknown>>(PROTOCOL_ADDRESSES.pool, 'getMarketState');
+    const raw = await this.view<Record<string, unknown>>(PROTOCOL_ADDRESSES.pool, 'getMarketState');
     return mapMarket(parseJson<Record<string, unknown>>(raw));
   }
 
   /** Null when the token has no supply/borrow market configured on-chain. */
   async getTokenMarket(token: string): Promise<TokenMarketSnapshot | null> {
-    const raw = await this.client.view<unknown>(PROTOCOL_ADDRESSES.pool, 'getTokenMarketState', [token]);
+    const raw = await this.view<unknown>(PROTOCOL_ADDRESSES.pool, 'getTokenMarketState', [token]);
     const parsed = parseJson<Record<string, unknown> | null>(raw);
     return parsed ? mapTokenMarket(parsed) : null;
   }
 
   async getPosition(address: string): Promise<PositionSnapshot> {
-    const raw = await this.client.view<Record<string, unknown>>(
+    const raw = await this.view<Record<string, unknown>>(
       PROTOCOL_ADDRESSES.pool,
       'getUserPosition',
       [address],
@@ -265,13 +309,13 @@ export class ProtocolReader {
   }
 
   async getCollateralConfigs(): Promise<CollateralConfig[]> {
-    const raw = await this.client.view<unknown>(PROTOCOL_ADDRESSES.pool, 'getCollateralTokens');
+    const raw = await this.view<unknown>(PROTOCOL_ADDRESSES.pool, 'getCollateralTokens');
     const list = parseJson<Record<string, unknown>[]>(raw);
     return list.map(mapCollateral);
   }
 
   async getPrice(asset: string): Promise<OraclePrice> {
-    const raw = await this.client.view<unknown>(PROTOCOL_ADDRESSES.oracle, 'getPriceData', [asset]);
+    const raw = await this.view<unknown>(PROTOCOL_ADDRESSES.oracle, 'getPriceData', [asset]);
     const p = parseJson<Record<string, unknown>>(raw);
     return {
       price: big(p.price),
@@ -286,24 +330,24 @@ export class ProtocolReader {
   async getAseBalance(address: string): Promise<bigint> {
     // Native account balances are queried by the canonical ase1 address.
     // Hex addresses are used for contract storage keys and ARC-20 calls only.
-    const balance = await this.client.getBalance(toAse1(address));
+    const balance = await this.schedule(() => this.client.getBalance(toAse1(address)));
     return BigInt(balance.balance);
   }
 
   async getTokenSymbol(token: string): Promise<string> {
     try {
-      return String(await this.client.view<string>(token, 'symbol'));
+      return String(await this.view<string>(token, 'symbol'));
     } catch {
       return 'ARC-20';
     }
   }
 
   async getTokenBalance(token: string, address: string): Promise<bigint> {
-    return big(await this.client.view<unknown>(token, 'balanceOf', [address]));
+    return big(await this.view<unknown>(token, 'balanceOf', [address]));
   }
 
   async getTokenAllowance(token: string, owner: string, spender: string): Promise<bigint> {
-    return big(await this.client.view<unknown>(token, 'allowance', [owner, spender]));
+    return big(await this.view<unknown>(token, 'allowance', [owner, spender]));
   }
 
   /**
@@ -316,9 +360,9 @@ export class ProtocolReader {
     return this.getPosition(user);
   }
 
-  async getHistory(lookbackBlocks = 500): Promise<HistoryPoint[]> {
+  async getHistory(lookbackBlocks = 300): Promise<HistoryPoint[]> {
     const pool = PROTOCOL_ADDRESSES.pool;
-    const tip = await this.client.getFinalizedNumber();
+    const tip = await this.schedule(() => this.client.getFinalizedNumber());
     const start = Math.max(1, tip - lookbackBlocks);
     // The public Asentum node returns HTTP 502 on wide getLogs ranges (>~100 blocks),
     // so scan in 100-block windows.
@@ -331,7 +375,9 @@ export class ProtocolReader {
     const fetchEvent = async (event: string) => {
       const batches = await Promise.all(
         ranges.map(([fromBlock, toBlock]) =>
-          this.client.getLogs({ address: pool, event, fromBlock, toBlock }).catch(() => []),
+          this.schedule(() =>
+            this.client.getLogs({ address: pool, event, fromBlock, toBlock }),
+          ).catch(() => []),
         ),
       );
       return batches.flat();

@@ -114,6 +114,9 @@ export function useAseloProtocol() {
   }, [address]);
 
   const mounted = useRef(true);
+  const refreshInFlight = useRef(false);
+  const configsRef = useRef<CollateralConfig[] | null>(null);
+  const lastHistoryAt = useRef(0);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -121,29 +124,49 @@ export function useAseloProtocol() {
     };
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refreshHistory = useCallback(async () => {
+    if (!IS_DEPLOYED) return;
+    lastHistoryAt.current = Date.now();
     try {
-      if (address) {
-        try {
-          const native = await reader.getAseBalance(address);
-          if (mounted.current) {
-            setWalletBalance(native);
-            setWalletBalanceAvailable(true);
-            setWalletBalanceError(null);
-          }
-        } catch (err) {
-          if (mounted.current) {
-            setWalletBalanceAvailable(false);
-            setWalletBalanceError(err instanceof Error ? err.message : String(err));
-          }
-        }
-      } else if (mounted.current) {
-        setWalletBalance(0n);
-        setWalletBalanceAvailable(false);
-        setWalletBalanceError(null);
-      }
+      const nextHistory = await reader.getHistory();
+      if (mounted.current) setHistory(nextHistory);
+    } catch {
+      // keep previous history on transient RPC failure
+    }
+  }, [reader]);
+
+  const refresh = useCallback(async (forceHistory = false) => {
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    try {
+      // Stage 1: fast core reads (native ASE balance, core market, user position)
+      // so supplied/borrowed balances and health factor update immediately.
+      const asePromise = address
+        ? reader
+            .getAseBalance(address)
+            .then((native) => {
+              if (mounted.current) {
+                setWalletBalance(native);
+                setWalletBalanceAvailable(true);
+                setWalletBalanceError(null);
+              }
+            })
+            .catch((err) => {
+              if (mounted.current) {
+                setWalletBalanceAvailable(false);
+                setWalletBalanceError(err instanceof Error ? err.message : String(err));
+              }
+            })
+        : Promise.resolve().then(() => {
+            if (mounted.current) {
+              setWalletBalance(0n);
+              setWalletBalanceAvailable(false);
+              setWalletBalanceError(null);
+            }
+          });
 
       if (!IS_DEPLOYED) {
+        await asePromise;
         if (mounted.current) {
           setLoadError(null);
           setLastUpdated(Date.now());
@@ -151,50 +174,74 @@ export function useAseloProtocol() {
         return;
       }
 
-      const [nextMarket, nextPosition, nextHistory, nextConfigs] = await Promise.all([
+      const [nextMarket, nextPosition] = await Promise.all([
         reader.getMarket(),
         readAddress ? reader.getPosition(readAddress) : Promise.resolve(EMPTY_POSITION),
-        reader.getHistory().catch(() => [] as HistoryPoint[]),
-        reader.getCollateralConfigs().catch(() => [] as CollateralConfig[]),
+        asePromise,
       ]);
-
-      const nextCollaterals = await Promise.all(
-        ACTIVE_ASSETS.map(async (asset): Promise<CollateralSnapshot> => {
-          const [price, balance, tokenMarket] = await Promise.all([
-            reader.getPrice(asset.address).catch(() => null),
-            readAddress
-              ? reader.getTokenBalance(asset.address, readAddress).catch(() => 0n)
-              : Promise.resolve(0n),
-            reader.getTokenMarket(asset.address).catch(() => null),
-          ]);
-          return {
-            asset,
-            config: nextConfigs.find((cfg) => cfg.token.toLowerCase() === asset.address) ?? null,
-            balance,
-            // Supply is the collateral: the supplied balance backs the borrow limit.
-            deposited: nextPosition.tokenSupplied[asset.address] ?? 0n,
-            supplied: nextPosition.tokenSupplied[asset.address] ?? 0n,
-            borrowed: nextPosition.tokenBorrowed[asset.address] ?? 0n,
-            market: tokenMarket,
-            price,
-          };
-        }),
-      );
 
       if (!mounted.current) return;
       setMarket(nextMarket);
       setPosition(nextPosition);
-      setHistory(nextHistory);
-      setCollaterals(nextCollaterals);
+      setCollaterals((prev) =>
+        prev.map((entry) => ({
+          ...entry,
+          deposited: nextPosition.tokenSupplied[entry.asset.address] ?? 0n,
+          supplied: nextPosition.tokenSupplied[entry.asset.address] ?? 0n,
+          borrowed: nextPosition.tokenBorrowed[entry.asset.address] ?? 0n,
+        })),
+      );
       setLoadError(null);
+      setLoading(false);
       setLastUpdated(Date.now());
+
+      // Stage 2: static configs (cached) + per-token market/price/wallet reads.
+      // Preserve previous values on transient errors instead of zeroing to 0n/null.
+      if (!configsRef.current) {
+        configsRef.current = await reader.getCollateralConfigs().catch(() => null);
+      }
+      const nextConfigs = configsRef.current ?? [];
+
+      await Promise.all(
+        ACTIVE_ASSETS.map(async (asset) => {
+          const [priceRes, balanceRes, marketRes] = await Promise.allSettled([
+            reader.getPrice(asset.address),
+            readAddress ? reader.getTokenBalance(asset.address, readAddress) : Promise.resolve(0n),
+            reader.getTokenMarket(asset.address),
+          ]);
+          if (!mounted.current) return;
+          setCollaterals((prev) =>
+            prev.map((entry) => {
+              if (entry.asset.address !== asset.address) return entry;
+              return {
+                ...entry,
+                config: nextConfigs.find((cfg) => cfg.token.toLowerCase() === asset.address) ?? entry.config,
+                balance: balanceRes.status === 'fulfilled' ? balanceRes.value : readAddress ? entry.balance : 0n,
+                deposited: nextPosition.tokenSupplied[asset.address] ?? 0n,
+                supplied: nextPosition.tokenSupplied[asset.address] ?? 0n,
+                borrowed: nextPosition.tokenBorrowed[asset.address] ?? 0n,
+                market: marketRes.status === 'fulfilled' ? marketRes.value : entry.market,
+                price: priceRes.status === 'fulfilled' ? priceRes.value : entry.price,
+              };
+            }),
+          );
+        }),
+      );
+
+      if (mounted.current) setLastUpdated(Date.now());
+
+      // Stage 3: non-blocking chart history refresh (at most every 60s or after tx).
+      if (forceHistory || Date.now() - lastHistoryAt.current > 60_000) {
+        void refreshHistory();
+      }
     } catch (err) {
       if (!mounted.current) return;
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
+      refreshInFlight.current = false;
       if (mounted.current) setLoading(false);
     }
-  }, [reader, address, readAddress]);
+  }, [reader, address, readAddress, refreshHistory]);
 
   // Silent restore: if the user connected in an earlier visit, recover the
   // account through the SDK's getAddress() — no wallet popup on reload.
@@ -265,7 +312,7 @@ export function useAseloProtocol() {
           });
         });
         if (mounted.current) setAction({ kind, status: 'success', hash });
-        await refresh();
+        await refresh(true);
         return true;
       } catch (err) {
         if (mounted.current) {

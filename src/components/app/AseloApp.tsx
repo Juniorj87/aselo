@@ -205,15 +205,47 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
   const borrowWallet = borrowCollateral ? borrowCollateral.balance : walletBalance;
   const borrowOutstanding = borrowCollateral ? borrowCollateral.borrowed : position.borrowed;
   const borrowPrice = borrowCollateral?.price ?? null;
-  // Token borrow cap in token units: min(free ASE capacity / price, pool liquidity).
-  const tokenBorrowCap = (() => {
-    if (!borrowCollateral || !borrowPrice || borrowPrice.price <= 0n) return null;
-    const byCollateral = (freeBorrowAse * 10n ** BigInt(borrowDecimals)) / borrowPrice.price;
-    const poolLiq = borrowCollateral.market?.availableLiquidity ?? 0n;
-    return byCollateral < poolLiq ? byCollateral : poolLiq;
+  // Contracts enforce MAX_BORROW_UTILIZATION = 90% (utilGuard).
+  const maxBorrowByUtil = (availableLiquidity: bigint, totalBorrows: bigint): bigint => {
+    const total = availableLiquidity + totalBorrows;
+    if (total <= 0n) return 0n;
+    const maxTotal = (total * 90n) / 100n;
+    if (maxTotal <= totalBorrows) return 0n;
+    const headroom = maxTotal - totalBorrows;
+    return headroom < availableLiquidity ? headroom : availableLiquidity;
+  };
+
+  // Token borrow cap in token units: min(free ASE capacity / price, 90%-util pool cap, remaining borrowCap).
+  const tokenByCollateral =
+    borrowCollateral && borrowPrice && borrowPrice.price > 0n
+      ? (freeBorrowAse * 10n ** BigInt(borrowDecimals)) / borrowPrice.price
+      : null;
+  const tokenPoolCap = (() => {
+    if (!borrowCollateral?.market) return 0n;
+    const byUtil = maxBorrowByUtil(
+      borrowCollateral.market.availableLiquidity,
+      borrowCollateral.market.totalBorrows,
+    );
+    const remCap =
+      borrowCollateral.market.borrowCap > borrowCollateral.market.totalBorrows
+        ? borrowCollateral.market.borrowCap - borrowCollateral.market.totalBorrows
+        : 0n;
+    return byUtil < remCap ? byUtil : remCap;
   })();
-  const maxAseBorrowable =
-    freeAseBorrow < market.availableLiquidity ? freeAseBorrow : market.availableLiquidity;
+  const tokenBorrowCap =
+    tokenByCollateral !== null
+      ? tokenByCollateral < tokenPoolCap
+        ? tokenByCollateral
+        : tokenPoolCap
+      : null;
+
+  const asePoolCap = (() => {
+    const byUtil = maxBorrowByUtil(market.availableLiquidity, market.totalBorrows);
+    const remCap =
+      market.borrowCap > market.totalBorrows ? market.borrowCap - market.totalBorrows : 0n;
+    return byUtil < remCap ? byUtil : remCap;
+  })();
+  const maxAseBorrowable = freeAseBorrow < asePoolCap ? freeAseBorrow : asePoolCap;
   const maxSupplyInput =
     supplyMode === 'supply'
       ? supplyWallet
@@ -258,33 +290,33 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
         ? 'Borrowing is paused.'
         : borrowMode === 'borrow' && borrowCollateral && (!borrowPrice || !borrowPrice.isValid)
           ? `No valid ${borrowSymbol}/ASE oracle price — refresh the price first.`
-          : parsedBorrowWei <= 0n
-            ? 'Enter a positive amount.'
-            : borrowMode === 'borrow'
-              ? borrowCollateral
-                ? tokenBorrowCap !== null && parsedBorrowWei > tokenBorrowCap
-                  ? `Borrow limit reached: at most ${formatUnits(tokenBorrowCap, borrowDecimals, 2)} ${borrowSymbol} free.`
-                  : parsedBorrowWei > (borrowCollateral.market?.availableLiquidity ?? 0n)
-                    ? `Only ${formatUnits(borrowCollateral.market?.availableLiquidity ?? 0n, borrowDecimals, 2)} ${borrowSymbol} available in the pool.`
-                    : selectedBorrowMarket?.borrowPaused || selectedBorrowMarket?.marketPaused
-                      ? 'Borrowing is paused.'
+          : borrowMode === 'borrow' && (selectedBorrowMarket?.availableLiquidity ?? 0n) === 0n
+            ? `No ${borrowSymbol} liquidity in the pool yet — supply ${borrowSymbol} first.`
+            : parsedBorrowWei <= 0n
+              ? 'Enter a positive amount.'
+              : borrowMode === 'borrow'
+                ? borrowCollateral
+                  ? parsedBorrowWei > tokenPoolCap
+                    ? `Only ${formatUnits(tokenPoolCap, borrowDecimals, 2)} ${borrowSymbol} borrowable (90% pool utilization / cap).`
+                    : tokenByCollateral !== null && parsedBorrowWei > tokenByCollateral
+                      ? `Borrow limit reached: at most ${formatUnits(tokenByCollateral, borrowDecimals, 2)} ${borrowSymbol} by collateral.`
                       : null
-                : parsedBorrowWei > freeAseBorrow
-                  ? `Borrow limit reached: ${formatUnits(freeAseBorrow, 18, 2)} ASE free. ASE supply backs token borrows only.`
-                  : parsedBorrowWei > market.availableLiquidity
-                    ? `Only ${formatUnits(market.availableLiquidity, 18, 2)} ASE available in the pool.`
-                    : null
-              : borrowMode === 'repay' && borrowCollateral
-                ? parsedBorrowWei > borrowOutstanding
-                  ? `No ${borrowSymbol} debt to repay.`
-                  : parsedBorrowWei > borrowWallet
-                    ? `Wallet holds only ${formatUnits(borrowWallet, borrowDecimals, 2)} ${borrowSymbol}.`
-                    : null
-                : parsedBorrowWei > position.borrowed
-                  ? 'No ASE debt to repay.'
-                  : parsedBorrowWei > walletBalance
-                    ? `Wallet holds only ${walletBalanceAvailable ? `${formatUnits(walletBalance, 18, 2)} ASE` : 'Balance unavailable'}.`
-                    : null;
+                  : parsedBorrowWei > asePoolCap
+                    ? `Only ${formatUnits(asePoolCap, 18, 2)} ASE borrowable (90% pool utilization / cap).`
+                    : parsedBorrowWei > freeAseBorrow
+                      ? `Borrow limit reached: ${formatUnits(freeAseBorrow, 18, 2)} ASE free. ASE supply backs token borrows only.`
+                      : null
+                : borrowMode === 'repay' && borrowCollateral
+                  ? parsedBorrowWei > borrowOutstanding
+                    ? `No ${borrowSymbol} debt to repay.`
+                    : parsedBorrowWei > borrowWallet
+                      ? `Wallet holds only ${formatUnits(borrowWallet, borrowDecimals, 2)} ${borrowSymbol}.`
+                      : null
+                  : parsedBorrowWei > position.borrowed
+                    ? 'No ASE debt to repay.'
+                    : parsedBorrowWei > walletBalance
+                      ? `Wallet holds only ${walletBalanceAvailable ? `${formatUnits(walletBalance, 18, 2)} ASE` : 'Balance unavailable'}.`
+                      : null;
   const canExecuteBorrow = deployed && connected && borrowDisabledReason === null;
 
   const splitMarkets: SplitMarketInput[] = useMemo(() => [
