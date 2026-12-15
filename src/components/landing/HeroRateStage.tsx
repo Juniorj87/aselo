@@ -67,7 +67,10 @@ export default function HeroRateStage({
   const dragRef = useRef<HTMLDivElement>(null);
 
   return (
-    <section className="relative mx-auto max-w-[1220px] px-6 sm:px-10 pt-6 sm:pt-10 pb-20 sm:pb-24">
+    <section
+      id="live-market"
+      className="relative mx-auto max-w-[1220px] scroll-mt-8 px-6 sm:px-10 pt-10 sm:pt-14 pb-20 sm:pb-24"
+    >
       {/* Instrument glow behind the figure */}
       <div
         aria-hidden="true"
@@ -86,9 +89,9 @@ export default function HeroRateStage({
 
       {/* Headline stays small so the number can be the picture */}
       <div className="mt-8 sm:mt-10 max-w-[640px]">
-        <h1 className="text-[34px] sm:text-[52px] font-light tracking-[-0.035em] leading-[1.04] text-[#F5F3EE] [text-wrap:balance]">
+        <h2 className="text-[34px] sm:text-[52px] font-light tracking-[-0.035em] leading-[1.04] text-[#F5F3EE] [text-wrap:balance]">
           Put your ASE to work.
-        </h1>
+        </h2>
       </div>
 
       <div className="mt-8 sm:mt-10 grid grid-cols-1 lg:grid-cols-12 items-end gap-x-10 gap-y-10">
@@ -141,7 +144,7 @@ export default function HeroRateStage({
         {/* Explanation lives beside the figure, not above it */}
         <div className="lg:col-span-4 space-y-6">
           <p className="text-sm sm:text-base font-light text-[#9E9A93] leading-relaxed">
-            Supply ASE, earn yield. Borrow against it. The rate is real: move the pool usage and watch it
+            Supply ASE, earn yield. Supply tokens as collateral to borrow ASE, or borrow tokens against your ASE. The rate is real: move the pool usage and watch it
             react.
           </p>
 

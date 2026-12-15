@@ -130,7 +130,7 @@ export function SplitPlanner({
             <p className="mt-3 rounded-lg border border-line-soft bg-paper px-3 py-2 text-[11.5px] text-ink/70">
               {mode === 'supply'
                 ? 'Connect your wallet to execute split supply transactions.'
-                : 'Connect your wallet and ensure collateral is deposited and oracle prices are fresh to borrow.'}
+                : 'Connect your wallet, ensure you have supplied collateral, and keep oracle prices fresh to borrow.'}
             </p>
           )}
 

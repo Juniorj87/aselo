@@ -2,17 +2,22 @@ import { useState } from 'react';
 import { Check, Copy, FileCode2, ShieldCheck } from 'lucide-react';
 import { ActionButton } from './ui/ActionButton';
 import { HeroVaultCanvas } from './HeroVaultCanvas';
+import { PROTOCOL_ADDRESSES } from '../lib/protocolConfig';
 
 interface HeroSectionProps {
   onOpenModal: (context: string) => void;
 }
 
-const CORE_ADDRESS = 'ase17h5k88glvz20wkx7v0pf4ev87cuquj9gc90fle';
+const CORE_ADDRESS = PROTOCOL_ADDRESSES.pool;
+const CORE_SHORT =
+  CORE_ADDRESS.length > 14
+    ? `${CORE_ADDRESS.slice(0, 8)}...${CORE_ADDRESS.slice(-4)}`
+    : CORE_ADDRESS;
 
 const TRUST_RAIL = [
   {
     label: 'Core Pool · Chain 1423',
-    value: 'ase17h5k...0fle',
+    value: CORE_SHORT || 'Not set',
     meta: 'Deployed on Asentum Testnet',
     copyable: true,
   },
@@ -28,7 +33,7 @@ const TRUST_RAIL = [
   },
   {
     label: 'Verification Status',
-    value: '44 / 44 Checks',
+    value: '47 / 47 Checks',
     meta: 'Risk-model suite · Pre-audit',
   },
 ];
@@ -86,7 +91,7 @@ export function HeroSection({ onOpenModal }: HeroSectionProps) {
               style={{ animationDelay: '0.16s' }}
             >
               Non-custodial lending on Asentum. Supply native ASE to earn from real borrowing
-              demand, or post collateral and draw liquidity without selling your position.
+              demand, or supply tokens as collateral and borrow against them without selling your position.
             </p>
 
             <div

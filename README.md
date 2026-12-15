@@ -212,8 +212,8 @@ Rules that follow:
 - A new feed starts in `warming_up` and is **not** valid until one full TWAP window has passed. Supply works during warm-up; borrowing and collateral-risk actions stay blocked.
 - Every feed failure fails closed: stale, zero, wrong decimals, thin pool, or deviation too large.
 - During `deviation_exceeded`, liquidation values collateral at the **lower** of spot and TWAP and debt at the **higher** of the two. Borrow and supply withdrawal stay blocked.
-- Risk-increasing transactions refresh the feeds they read, so ordinary usage keeps prices fresh.
-- Asentum has no on-chain scheduler. A contract cannot wake itself, so freshness comes from transactions and from explicit price refreshes; view calls read cached state only and never call across contracts in view context.
+- Transactions do not update the oracle: borrow, withdraw with debt and liquidation read the cached snapshot and fail while it is stale. Anyone may call `refreshPrice(asset)` (permissionless); the app has a Refresh button per asset, and the keeper script plus the Vercel endpoint `/api/keeper` refresh feeds automatically.
+- Asentum has no on-chain scheduler. A contract cannot wake itself, so freshness comes from explicit price refreshes; view calls read cached state only and never call across contracts in view context. Vercel Hobby cron runs once per day, so use an external scheduler (for example every 30 minutes) to call `/api/keeper` inside the 2-hour window.
 
 ---
 
@@ -248,15 +248,15 @@ If a liquidation cannot cover the debt, the loss is absorbed in a fixed order:
 
 ## 10. Live Testnet deployment
 
-Deployed 2026-12-13 on Asentum public Testnet, chain ID `1423`.
+Deployed 2026-12-14 on Asentum public Testnet, chain ID `1423` (supply-as-collateral model).
 
 | Contract | Address |
 |---|---|
-| Core pool | `ase17h5k88glvz20wkx7v0pf4ev87cuquj9gc90fle` |
-| OracleManager | `ase1q97l2t53e75mttu3w7xuvj0x4am622e4fn7h8t` |
+| Core pool | `ase1jdyykr7hpkzqd835e3fnrsdwqq7p8kmpf0fgnc` |
+| OracleManager | `ase1zkg00xhpkp99z7j3x4gext5yu5vjfgrh3xyqfa` |
 | Auras AMM | `ase1v0myp2de3dhj3crvkhxqlnjaw2mvp64a9efkpl` |
 
-Hex form of the core pool, used for contract calls and storage keys: `0xf5e9639d1f6094f758de63c29ae587f6380e48a8`. Asentum addresses are native `ase1...` accounts; the `0x...` strings are normalised Asentum addresses, not Ethereum deployments.
+Hex form of the core pool, used for contract calls and storage keys: `0x95b6e142bc69875516dd2939ad5405c3fa73ac3f`. The previous deployment (2026-12-13, old model) was pool `ase17h5k88glvz20wkx7v0pf4ev87cuquj9gc90fle` / oracle `ase1q97l2t53e75mttu3w7xuvj0x4am622e4fn7h8t`. Asentum addresses are native `ase1...` accounts; the `0x...` strings are normalised Asentum addresses, not Ethereum deployments.
 
 ---
 

@@ -54,7 +54,7 @@ export default function MarketTypographyStats({
             Rate model and utilisation.
           </h2>
           <p className="max-w-sm text-sm text-[#9E9A93] leading-relaxed">
-            ASE is the native market. ARC-20 assets operate isolated liquidity pools and rate curves.
+            ASE is the native market. ARC-20 assets have their own liquidity pools and rate curves, and supplied tokens also back your borrow limit.
           </p>
         </div>
 
@@ -214,7 +214,7 @@ export default function MarketTypographyStats({
             <p className="font-mono text-lg sm:text-xl text-[#F5F3EE] tabular-nums">
               40–50%
             </p>
-            <p className="mt-1 text-xs text-[#6E6A64]">Collateral LTV</p>
+            <p className="mt-1 text-xs text-[#6E6A64]">Supply LTV (ASE 50% for token borrows)</p>
           </div>
           <div>
             <p className="font-mono text-lg sm:text-xl text-[#F5F3EE] tabular-nums">

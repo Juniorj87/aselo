@@ -15,38 +15,38 @@ const STEPS = [
       'Connect your Asentum ML-DSA-65 wallet. Aselo never holds private keys and never requests off-chain custody.',
   },
   {
-    step: 'Supply to earn, or post collateral',
+    step: 'Supply — it is your collateral',
     detail:
-      'Supply ASE or ARC-20 tokens into their isolated market to earn borrower interest. To borrow, deposit an eligible ARC-20 asset (AURA, NOVA, PULSE, ZEPH, or ORB) into Collateral — collateral secures loans and does not earn Supply APR.',
+      'Supply ASE or ARC-20 tokens into their own market. Every supplied balance earns that market\'s Supply APR and backs your borrow limit at the asset LTV: AURA 50%, other tokens 40%. Native ASE supply counts at 50% for token borrows only — it cannot back an ASE borrow.',
   },
   {
     step: 'Borrow or Split across markets',
     detail:
-      'Draw ASE or ARC-20 liquidity up to your collateral LTV (40–50%), or use Split Supply / Split Borrow to distribute one ASE-equivalent amount across markets by percentage weight.',
+      'Draw ASE or ARC-20 liquidity up to your borrow limit (40–50% LTV), or use Split Supply / Split Borrow to distribute one ASE-equivalent amount across markets by percentage weight. Borrowing ASE needs supplied ARC-20 collateral. Borrowing a token also accepts supplied ASE as collateral.',
   },
   {
     step: 'Track Health Factor and repay',
     detail:
-      'Interest accrues by timestamp via pool indices. Keep Health Factor above 1.0 to avoid partial liquidation, and repay any portion at any time to unlock collateral.',
+      'Interest accrues by timestamp via pool indices. Keep Health Factor above 1.0 to avoid partial liquidation, and repay any portion at any time to free your supplied collateral.',
   },
 ] as const;
 
 const FAQ_ITEMS = [
   {
-    q: 'What is the difference between Supply and Collateral?',
-    a: 'Supply deposits liquidity into an asset market so borrowers can draw it, earning variable Supply APR from that market alone. Collateral is a separate balance that backs your loans and earns 0% Supply APR.',
+    q: 'Is my supplied balance also collateral?',
+    a: 'Yes. There is no separate collateral balance. An ARC-20 you supply earns that market\'s variable Supply APR and backs your borrow limit at its LTV. Native ASE you supply earns the ASE Supply APR and backs token borrows at 50% LTV, but never an ASE borrow.',
   },
   {
     q: 'How does Split Supply / Split Borrow work?',
     a: 'Split converts one ASE-equivalent target amount into per-market allocations using your percentage weights (summing to 100%). Each row executes as its own signed transaction so a failure in one market cannot leave partial state disguised as an atomic batch.',
   },
   {
-    q: 'Why can a Borrow or Collateral withdrawal fail when the oracle is stale?',
-    a: 'Asentum has no on-chain cron scheduler, so OracleManager caches AuraSwap TWAP snapshots for up to 2 hours. Risk-increasing actions refresh or require a valid snapshot; click Refresh price in the app if a feed shows stale.',
+    q: 'Why can a Borrow or withdrawal fail when the oracle is stale?',
+    a: 'Asentum has no on-chain cron scheduler, so OracleManager caches AuraSwap TWAP snapshots for up to 2 hours. Borrow and withdraw require a valid snapshot; click Refresh price in the app, or let the keeper refresh it, if a feed shows stale.',
   },
   {
     q: 'How does liquidation work if Health Factor drops below 1.0?',
-    a: 'Anyone can repay just enough debt to restore the borrower Health Factor to 1.10 (partial liquidation, capped at full debt) and seize collateral worth the repaid amount plus a 5% liquidation bonus.',
+    a: 'Anyone can repay just enough debt to restore the borrower Health Factor to 1.10 (partial liquidation, capped at full debt) and seize supplied collateral worth the repaid amount plus a 5% liquidation bonus.',
   },
   {
     q: 'Why might a withdrawal fail even when my balance is positive?',

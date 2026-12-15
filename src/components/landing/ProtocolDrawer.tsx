@@ -122,7 +122,7 @@ export default function ProtocolDrawer({
                     </div>
                     <div className="flex justify-between py-3.5">
                       <span className="text-[#6E6A64]">Risk Suite</span>
-                      <span className="text-[#F5F3EE]">44 / 44 Pre-Audit Checks</span>
+                      <span className="text-[#F5F3EE]">47 / 47 Pre-Audit Checks</span>
                     </div>
                   </div>
                 </div>
@@ -179,7 +179,7 @@ export default function ProtocolDrawer({
                         03 · Pre-Audit Invariants
                       </p>
                       <p className="mt-1">
-                        44 of 44 invariant checks pass continuously; external audit report hash will appear here upon completion.
+                        47 of 47 invariant checks pass in the test suite; external audit report hash will appear here upon completion.
                       </p>
                     </div>
                   </div>

@@ -16,8 +16,7 @@ export interface KinkCurvePoint {
   supplyAprPct: number;
 }
 
-const FALLBACK_POOL = 'ase17h5k88glvz20wkx7v0pf4ev87cuquj9gc90fle';
-export const CORE_POOL_ADDRESS = PROTOCOL_ADDRESSES.pool || FALLBACK_POOL;
+export const CORE_POOL_ADDRESS = PROTOCOL_ADDRESSES.pool;
 export const CORE_POOL_SHORT =
   CORE_POOL_ADDRESS.length > 14
     ? `${CORE_POOL_ADDRESS.slice(0, 8)}...${CORE_POOL_ADDRESS.slice(-4)}`

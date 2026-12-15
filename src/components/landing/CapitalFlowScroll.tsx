@@ -9,7 +9,7 @@ const CAPITAL_STEPS = [
     title: 'Supply',
     indentClass: 'md:pl-0',
     description:
-      'ASE leaves your wallet and enters the market. Balances accrue variable yield across every two-second slot.',
+      'ASE leaves your wallet and enters the market. Supplied ASE earns variable yield and also backs token borrows at 50% LTV.',
     metric: 'Variable APR',
     caption: 'derived from market utilisation',
   },
@@ -27,7 +27,7 @@ const CAPITAL_STEPS = [
     title: 'Borrow',
     indentClass: 'md:pl-32 lg:pl-56',
     description:
-      'Collateral stays anchored in your position. Borrowed ASE settles directly to your wallet, no sale required.',
+      'Supplied tokens stay in your position as collateral. Borrowed ASE or tokens settle directly to your wallet, no sale required.',
     metric: '40–50% LTV',
     caption: 'asset-specific loan-to-value',
   },

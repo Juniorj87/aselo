@@ -168,7 +168,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
       (entry) => (entry.balance > 0n || entry.supplied > 0n || entry.borrowed > 0n) && !entry.price?.isValid,
     );
   const portfolioNetWorthAse =
-    walletBalance + position.supplied + tokenSupplyValueAse + tokenWalletValueAse + position.totalCollateralAse - position.borrowed;
+    walletBalance + totalSupplyValueAse + tokenWalletValueAse - position.borrowed;
   const maxLtvPct = activeCollateral
     ? Number(activeCollateral.config?.ltvBps ?? BigInt(activeCollateral.asset.ltvBps)) / 100
     : null;
@@ -689,7 +689,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                     {connected && !portfolioPriceIncomplete ? formatUnits(portfolioNetWorthAse, 18, 2) : '—'}{' '}
                     <span className="text-[12px] font-normal text-ink/55">ASE</span>
                   </div>
-                  <div className="mt-1 text-[11.5px] text-ink/50">Wallet + all supplied + collateral − total debt, in ASE value</div>
+                  <div className="mt-1 text-[11.5px] text-ink/50">Wallet + all supplied balances − total debt (ASE and tokens), in ASE value</div>
                 </div>
 
                 <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
@@ -1043,7 +1043,11 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                   <p className="mt-1 text-[13.5px] text-ink/58">
                     {supplySymbol} deposits earn {deployed && supplyAprForPanel !== null ? `${supplyAprForPanel.toFixed(2)}% APR` : 'rate unavailable'} from borrowers in this market.
                   </p>
-                  <p className="mt-1 max-w-[46ch] text-[12px] text-ink/48">Supply puts this asset into its own lending market. Interest comes only from borrowers of the same asset; collateral deposits below do not earn this rate.</p>
+                  <p className="mt-1 max-w-[46ch] text-[12px] text-ink/48">
+                    {supplySymbol === 'ASE'
+                      ? 'Supplied ASE earns interest from ASE borrowers and backs token borrows at 50% LTV. It does not back an ASE borrow.'
+                      : `Supplied ${supplySymbol} earns interest from ${supplySymbol} borrowers and also backs your borrow limit at its LTV.`}
+                  </p>
                 </div>
 
                 <div className="inline-flex rounded-xl border border-line-soft bg-chalk p-1">
@@ -1265,8 +1269,8 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                 )}
                 {borrowMode === 'borrow' && position.totalCollateralAse === 0n && (
                   <p className="mt-2 text-[12px] text-ink/55">
-                    Nothing supplied yet. Supply a token (AURA, NOVA, PULSE, ZEPH, ORB) to unlock a borrow limit — the
-                    supplied balance is your collateral.
+                    Nothing supplied yet. Supply a token (AURA, NOVA, PULSE, ZEPH, ORB) to borrow ASE, or supply ASE to
+                    borrow tokens — the supplied balance is your collateral.
                   </p>
                 )}
 

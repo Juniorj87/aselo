@@ -70,7 +70,7 @@ export default function HeroLendingPreview({
           className="space-y-2"
         >
           <p className="text-base font-light text-[#9E9A93]">
-            {isSupply ? 'Earn on the ASE you hold' : 'Borrow against your ASE'}
+            {isSupply ? 'Earn on the ASE you hold' : 'Borrow tokens against your ASE'}
           </p>
           <p className="font-mono text-4xl sm:text-5xl font-light tracking-tight tabular-nums text-[#F5F3EE]">
             {ratePct.toFixed(2)}%

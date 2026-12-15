@@ -119,7 +119,7 @@ export default function SecurityGallery({
               Verification Suite
             </p>
             <p className="text-sm text-[#B87A5A] tabular-nums">
-              44 / 44 Risk Checks · Zero Reentrancy
+              47 / 47 Risk Checks · Zero Reentrancy
             </p>
           </div>
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowLeft, ArrowUpRight, BookOpen, Calculator, Coins, HelpCircle, Layers, ListChecks, ShieldCheck, Wallet } from 'lucide-react';
 import AuroraNoiseBackdrop from './landing/AuroraNoiseBackdrop';
+import { PROTOCOL_ADDRESSES } from '../lib/protocolConfig';
 
 type SectionId =
   | 'overview'
@@ -168,9 +169,9 @@ const titles: Record<SectionId, string> = {
 
 const intros: Record<SectionId, string> = {
   overview:
-    'Aselo is a non-custodial lending protocol on Asentum. Suppliers provide liquidity to separate asset markets. Borrowers pledge collateral and pay interest. Every rate comes from the market state, not from a promise.',
+    'Aselo is a non-custodial lending protocol on Asentum. Suppliers provide liquidity to separate asset markets, and the supplied balance is the collateral. Borrowers pay interest, and every rate comes from the market state, not from a promise.',
   'how-to':
-    'Everything happens in four actions: connect a wallet, supply liquidity or post collateral, borrow against your Health Factor, and repay or withdraw at any time.',
+    'Everything happens in four actions: connect a wallet, supply collateral, borrow against your Health Factor, and repay or withdraw at any time.',
   faq:
     'Direct answers on how Supply doubles as collateral, handles Split transactions, refreshes TWAP prices, and protects solvency.',
   architecture:
@@ -184,7 +185,7 @@ const intros: Record<SectionId, string> = {
   supply:
     'Supply adds cash to one market and gives the supplier shares. Withdraw burns shares and returns cash. Both are limited by the supply cap and the cash actually available.',
   collateral:
-    'Collateral is a separate balance. It earns nothing and cannot be withdrawn freely while debt exists. Its value, LTV and liquidation threshold decide how much can be borrowed.',
+    'Collateral is your supplied balance. It keeps earning the market supply rate, and its value, LTV and liquidation threshold decide how much you can borrow.',
   borrow:
     'A borrow moves cash out of one market and creates debt shares. The contract checks cash, borrow cap, the 90% utilization breaker, LTV and the Health Factor, in that order.',
   liquidation:
@@ -198,7 +199,7 @@ const intros: Record<SectionId, string> = {
   transactions:
     'The connected wallet signs everything. Aselo never holds keys. ARC-20 actions may need an exact-amount approval before the protocol call.',
   automation:
-    'There is no scheduler on Asentum. Price freshness comes from user transactions, the Refresh buttons, and an optional keeper script. A keeper is not required for interest accrual.',
+    'There is no scheduler on Asentum. Price freshness comes from the Refresh buttons, the keeper script and the keeper endpoint (Vercel cron or an external cron ping). Interest accrual does not need a keeper.',
 };
 
 const bodies: Record<SectionId, ReactNode> = {
@@ -207,7 +208,7 @@ const bodies: Record<SectionId, ReactNode> = {
       <h3>1. Connect your wallet</h3>
       <p>
         Open the app and connect your Asentum wallet (ML-DSA-65). Make sure you hold a small amount of native ASE for
-        transaction gas, plus any ARC-20 token you want to supply or pledge as collateral.
+        transaction gas, plus any ARC-20 token you want to supply as collateral.
       </p>
       <h3>2. Supply liquidity (earn yield)</h3>
       <ol className="ml-4 list-decimal space-y-1">
@@ -218,15 +219,16 @@ const bodies: Record<SectionId, ReactNode> = {
       </ol>
       <h3>3. Borrow against that supply</h3>
       <ol className="ml-4 list-decimal space-y-1">
-        <li>Your supplied ARC-20 balance is the collateral — there is no separate deposit step.</li>
+        <li>Your supplied balance is the collateral — there is no separate deposit step. Supplied tokens back any borrow at 40–50% LTV; supplied ASE backs token borrows at 50% LTV only.</li>
+        <li>Borrowing ASE needs supplied ARC-20 tokens (AURA, NOVA, PULSE, ZEPH, ORB). Borrowing a token can use supplied ASE or other supplied tokens as collateral.</li>
         <li>If the asset oracle shows <b>stale_price</b>, click <b>Refresh price</b> first to update the TWAP snapshot.</li>
-        <li>Borrow ASE or any ARC-20 asset up to your <b>maxBorrowAse</b> (40–50% LTV depending on the supplied asset).</li>
+        <li>Borrow up to your <b>maxBorrowAse</b> (40–50% LTV depending on the supplied asset); the cash in that market must cover the loan.</li>
         <li>Keep <b>Health Factor ≥ 1.0</b>. If it drops below 1.0, partial liquidation can repay debt down to HF 1.10.</li>
       </ol>
       <h3>4. Repay and withdraw</h3>
       <p>
         Repay debt at any time via <b>repay</b> (ASE) or <b>repayToken</b> (ARC-20). Any overpayment on ASE is refunded in
-        the same transaction. Once debt is zero (or remaining HF ≥ 1.0), withdraw collateral and supplied balances.
+        the same transaction. Once debt is zero (or remaining HF ≥ 1.0), withdraw your supplied balances (your collateral).
       </p>
     </>
   ),
@@ -249,11 +251,12 @@ const bodies: Record<SectionId, ReactNode> = {
         Supply) or ≤ market liquidity (for Borrow), and every selected market&apos;s oracle feed must be valid and not
         stale. Set unused markets to 0% weight and refresh any stale oracle feed.
       </p>
-      <h3>Why does Borrow or Withdraw Collateral fail with stale_price?</h3>
+      <h3>Why does Borrow or withdraw fail with stale_price?</h3>
       <p>
         Asentum has no on-chain cron scheduler, so OracleManager caches AuraSwap TWAP prices for 2 hours. Any
-        risk-increasing call reverts if the cached price is older than 2 hours. Click <b>Refresh price</b> in the app (or
-        run the keeper script) to record a fresh TWAP snapshot.
+        risk-increasing call (borrow, withdraw with debt, liquidation) reverts if the cached price is older than 2 hours.
+        Click <b>Refresh price</b> in the app, or let the keeper script / Vercel keeper endpoint refresh it, to record a
+        fresh TWAP snapshot.
       </p>
       <h3>Can I lose all my collateral in one liquidation?</h3>
       <p>
@@ -317,8 +320,8 @@ const bodies: Record<SectionId, ReactNode> = {
             {[
               ['Network', 'Asentum Testnet, chain ID 1423'],
               ['RPC', 'https://testnet.asentum.com'],
-              ['Core', '0xf5e9639d1f6094f758de63c29ae587f6380e48a8'],
-              ['Oracle', '0x017df52e91cfa9b5af91778dc649e6af77a52b35'],
+              ['Core', PROTOCOL_ADDRESSES.pool || 'not set'],
+              ['Oracle', PROTOCOL_ADDRESSES.oracle || 'not set'],
               ['AuraSwap AMM', '0x63f640a9b98b6f28e06cb5cc0fce5d72b6c0eabd'],
               ['Token decimals', '18 for ASE and every supported ARC-20'],
             ].map(([label, value]) => (
@@ -520,6 +523,7 @@ const bodies: Record<SectionId, ReactNode> = {
           </thead>
           <tbody>
             {[
+              ['ASE (native supply, token borrows only)', '50%', '65%', '5%'],
               ['AURA', '50%', '65%', '5%'],
               ['NOVA', '40%', '55%', '5%'],
               ['PULSE', '40%', '55%', '5%'],
@@ -776,8 +780,8 @@ const bodies: Record<SectionId, ReactNode> = {
       <h3>Signatures per action</h3>
       <ul>
         <li>Native ASE supply, withdraw, borrow, repay: one transaction each.</li>
-        <li>ARC-20 supply, collateral deposit, repay, token borrow: one transaction, plus an exact-amount approval when the allowance is too low.</li>
-        <li>ARC-20 withdraw and collateral withdrawal: one transaction each.</li>
+        <li>ARC-20 supply, withdraw, repay, token borrow: one transaction, plus an exact-amount approval when the allowance is too low.</li>
+        <li>ARC-20 withdraw: one transaction.</li>
         <li>Price refresh: one transaction per asset, callable by anyone.</li>
         <li>Liquidation: one transaction.</li>
         <li>Reads: no signature.</li>
@@ -808,10 +812,11 @@ const bodies: Record<SectionId, ReactNode> = {
         is computed from elapsed time whenever the market is touched or read.
       </p>
       <h3>What freshness depends on</h3>
+      <p>A transaction does not update the oracle: it reads the cached snapshot and fails if that snapshot is stale.</p>
       <ul>
-        <li>User transactions that touch the market.</li>
-        <li>The <b>Refresh price</b> buttons in the Borrow and Collateral panels.</li>
-        <li>The optional keeper script.</li>
+        <li>The <b>Refresh price</b> buttons in the Supply and Borrow panels.</li>
+        <li>The keeper script <b>scripts/keeper.mjs</b>.</li>
+        <li>The Vercel keeper endpoint <b>/api/keeper</b>, triggered by Vercel cron or an external cron ping.</li>
       </ul>
       <h3>Keeper</h3>
       <p>
@@ -822,6 +827,11 @@ const bodies: Record<SectionId, ReactNode> = {
       <Formula>npm run keeper -- --once</Formula>
       <Formula>npm run keeper -- --liquidate</Formula>
       <p>The keeper needs a funded testnet key in the environment. Without it, the script stops with a clear message.</p>
+      <p>
+        <b>/api/keeper</b> does the same refresh on Vercel using the keeper key from the environment. The Vercel Hobby
+        plan allows one cron run per day, so set an external scheduler to call it every 30 minutes to stay inside the
+        2-hour price window.
+      </p>
       <h3>What the keeper cannot do</h3>
       <ul>
         <li>It cannot find borrowers by scanning logs: the node rejects wide log scans.</li>

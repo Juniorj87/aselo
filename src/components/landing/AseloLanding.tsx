@@ -3,6 +3,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import AuroraNoiseBackdrop from './AuroraNoiseBackdrop';
+import HeroOrbitalIntro from './HeroOrbitalIntro';
 import HeroRateStage from './HeroRateStage';
 import CapitalFlowScroll from './CapitalFlowScroll';
 import MarketTypographyStats from './MarketTypographyStats';
@@ -103,7 +104,10 @@ export default function AseloLanding({ onOpenApp, onOpenDocs, onOpenDocsSection 
       </header>
 
       <main id="top" className="relative z-10">
-        {/* 1. The market is the hero: live rate figure, draggable usage ruler */}
+        {/* 1. Centered orbital intro */}
+        <HeroOrbitalIntro onOpenApp={onOpenApp} />
+
+        {/* 2. Live rate figure & draggable usage ruler */}
         <HeroRateStage
           mode={actionMode}
           onModeChange={setActionMode}

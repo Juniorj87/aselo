@@ -19,6 +19,9 @@ interface QuantumSimulatorProps {
 
 const PRESETS = [500, 1000, 2000, 5000] as const;
 const INITIAL_BALANCE_ASE = 12480;
+// Example ASE value of supplied ARC-20 collateral. Borrowing ASE needs token
+// collateral: native ASE supply backs token borrows only, not an ASE borrow.
+const DEMO_COLLATERAL_ASE = 12480;
 
 export default function QuantumSimulator({
   mode,
@@ -58,8 +61,8 @@ export default function QuantumSimulator({
   );
 
   const borrowPos = useMemo(
-    () => calculateBorrowPosition(balanceAse, ltvPct, liqThresholdPct, borrowedAse),
-    [balanceAse, ltvPct, liqThresholdPct, borrowedAse]
+    () => calculateBorrowPosition(DEMO_COLLATERAL_ASE, ltvPct, liqThresholdPct, borrowedAse),
+    [ltvPct, liqThresholdPct, borrowedAse]
   );
 
   const availableBorrowAse = Math.max(0, borrowPos.maxBorrowAse - borrowedAse);
@@ -103,7 +106,7 @@ export default function QuantumSimulator({
     } else {
       const draw = Math.min(numericAmount, availableBorrowAse);
       if (draw <= 0) {
-        setReceipt(`Borrow ceiling reached at ${ltvPct.toFixed(0)}% LTV (${selectedSymbol})`);
+        setReceipt(`Borrow ceiling reached at ${ltvPct.toFixed(0)}% LTV (supplied ${selectedSymbol} collateral)`);
         return;
       }
       const nextDebt = borrowedAse + draw;
@@ -132,7 +135,8 @@ export default function QuantumSimulator({
             </h2>
             <p className="text-sm text-[#9E9A93]">
               Interactive calculator — exact contract formulas ({rates.utilisationPct}% utilisation,{' '}
-              {selectedSymbol} {ltvPct.toFixed(0)}% LTV / {liqThresholdPct.toFixed(0)}% LT).
+              {selectedSymbol} {ltvPct.toFixed(0)}% LTV / {liqThresholdPct.toFixed(0)}% LT). Supply is
+              collateral: borrowing ASE uses supplied token value; supplied ASE backs token borrows at 50% LTV only.
             </p>
           </div>
 
@@ -245,7 +249,7 @@ export default function QuantumSimulator({
           ) : (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
-                <span className="text-[#6E6A64] uppercase tracking-wider">Collateral:</span>
+                <span className="text-[#6E6A64] uppercase tracking-wider">Supplied collateral:</span>
                 {COLLATERAL_ASSETS.map((asset) => {
                   const active = asset.symbol === selectedSymbol;
                   return (
@@ -270,9 +274,11 @@ export default function QuantumSimulator({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 border-y border-[#B87A5A]/20 py-5 font-mono text-xs">
                 <div>
-                  <span className="block text-[#6E6A64] uppercase tracking-wider">Collateral</span>
+                  <span className="block text-[#6E6A64] uppercase tracking-wider">
+                    Collateral ({selectedSymbol})
+                  </span>
                   <span className="mt-1 block text-sm text-[#F5F3EE] tabular-nums">
-                    {formatAseAmount(balanceAse)} ASE
+                    {formatAseAmount(DEMO_COLLATERAL_ASE)} ASE
                   </span>
                 </div>
                 <div>

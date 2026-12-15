@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { CORE_POOL_SHORT } from '../lib/aselo-market';
 
 const VERTEX_SHADER = /* glsl */ `
   uniform float uTime;
@@ -330,7 +331,7 @@ export function HeroVaultCanvas() {
               <span className="block text-[9.5px] uppercase tracking-[0.12em] text-[#8a93a6]">
                 Core Pool
               </span>
-              <span className="text-[#f2f4f8]">ase17h5k...0fle</span>
+              <span className="text-[#f2f4f8]">{CORE_POOL_SHORT}</span>
             </div>
             <div>
               <span className="block text-[9.5px] uppercase tracking-[0.12em] text-[#8a93a6]">
