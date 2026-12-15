@@ -316,16 +316,32 @@ export class ProtocolReader {
     return this.getPosition(user);
   }
 
-  async getHistory(lookbackBlocks = 60_000): Promise<HistoryPoint[]> {
+  async getHistory(lookbackBlocks = 500): Promise<HistoryPoint[]> {
     const pool = PROTOCOL_ADDRESSES.pool;
     const tip = await this.client.getFinalizedNumber();
-    const fromBlock = Math.max(1, tip - lookbackBlocks);
+    const start = Math.max(1, tip - lookbackBlocks);
+    // The public Asentum node returns HTTP 502 on wide getLogs ranges (>~100 blocks),
+    // so scan in 100-block windows.
+    const CHUNK = 100;
+    const ranges: Array<[number, number]> = [];
+    for (let from = start; from <= tip; from += CHUNK + 1) {
+      ranges.push([from, Math.min(tip, from + CHUNK)]);
+    }
+
+    const fetchEvent = async (event: string) => {
+      const batches = await Promise.all(
+        ranges.map(([fromBlock, toBlock]) =>
+          this.client.getLogs({ address: pool, event, fromBlock, toBlock }).catch(() => []),
+        ),
+      );
+      return batches.flat();
+    };
 
     const [supplied, withdrawn, borrowed, repaid] = await Promise.all([
-      this.client.getLogs({ address: pool, event: 'Supplied', fromBlock, toBlock: tip }),
-      this.client.getLogs({ address: pool, event: 'Withdrawn', fromBlock, toBlock: tip }),
-      this.client.getLogs({ address: pool, event: 'Borrowed', fromBlock, toBlock: tip }),
-      this.client.getLogs({ address: pool, event: 'Repaid', fromBlock, toBlock: tip }),
+      fetchEvent('Supplied'),
+      fetchEvent('Withdrawn'),
+      fetchEvent('Borrowed'),
+      fetchEvent('Repaid'),
     ]);
 
     type Entry = { block: number; index: number; supply: bigint; borrow: bigint };
