@@ -256,7 +256,7 @@ Deployed 2026-12-14 on Asentum public Testnet, chain ID `1423` (supply-as-collat
 | OracleManager | `ase1zkg00xhpkp99z7j3x4gext5yu5vjfgrh3xyqfa` |
 | Auras AMM | `ase1v0myp2de3dhj3crvkhxqlnjaw2mvp64a9efkpl` |
 
-Hex form of the core pool, used for contract calls and storage keys: `0x95b6e142bc69875516dd2939ad5405c3fa73ac3f`. The previous deployment (2026-12-13, old model) was pool `ase17h5k88glvz20wkx7v0pf4ev87cuquj9gc90fle` / oracle `ase1q97l2t53e75mttu3w7xuvj0x4am622e4fn7h8t`. Asentum addresses are native `ase1...` accounts; the `0x...` strings are normalised Asentum addresses, not Ethereum deployments.
+Hex form of the core pool, used for contract calls and storage keys: `0x93484b0fd70d84069e34cc5331c1ae003c13db61` (admin `ase1jkmwzs4udxr429ka9yu664q9c0a88tplv3lu6p` is `0x95b6e142bc69875516dd2939ad5405c3fa73ac3f`). The previous deployment (2026-12-13, old model) was pool `ase17h5k88glvz20wkx7v0pf4ev87cuquj9gc90fle` / oracle `ase1q97l2t53e75mttu3w7xuvj0x4am622e4fn7h8t`. Asentum addresses are native `ase1...` accounts; the `0x...` strings are normalised Asentum addresses, not Ethereum deployments.
 
 ---
 
