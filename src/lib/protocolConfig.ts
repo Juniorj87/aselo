@@ -143,6 +143,10 @@ export const PROTOCOL_ADDRESSES: ProtocolAddresses = {
 
 export const RPC_URL = readEnv('VITE_ASENTUM_RPC') || DEFAULT_RPC;
 
+export const DEFAULT_PROJECT_FEE_RECIPIENT = 'ase1jkmwzs4udxr429ka9yu664q9c0a88tplv3lu6p';
+export const PROJECT_FEE_RECIPIENT =
+  readEnv('VITE_ASELO_FEE_RECIPIENT') || DEFAULT_PROJECT_FEE_RECIPIENT;
+
 export const ACTIVE_ASSETS: CollateralAsset[] =
   DEPLOYMENT && DEPLOYMENT.assets && DEPLOYMENT.assets.length > 0
     ? DEPLOYMENT.assets

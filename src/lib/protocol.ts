@@ -6,6 +6,7 @@ import { AsentumClient as ReadClient, toAse1 } from '@asentum/sdk';
 import { AsentumClient as WalletClient } from '@asentum/connect';
 import {
   COLLATERAL_DECIMALS,
+  PROJECT_FEE_RECIPIENT,
   PROTOCOL_ADDRESSES,
   RPC_URL,
   TESTNET_CHAIN_ID,
@@ -388,12 +389,14 @@ type OnProgress = (progress: TxProgress) => void;
 
 export class ProtocolWriter {
   private readonly client: WalletClient;
+  private readonly readClient: ReadClient;
   private address: string | null = null;
 
   constructor(rpc = RPC_URL, initialAddress?: string | null, client?: WalletClient) {
     // A shared client lets the deploy launcher and the writer use one wallet
     // session (one extension connection) instead of two competing instances.
     this.client = client ?? new WalletClient({ rpc });
+    this.readClient = new ReadClient(rpc, { expectedChainId: TESTNET_CHAIN_ID });
     if (initialAddress != null && initialAddress !== '') {
       this.address = initialAddress;
     }
@@ -475,12 +478,26 @@ export class ProtocolWriter {
     }
   }
 
+  /** Exact network fee paid (gasUsed * effectiveGasPrice) in wei, or 0n if unavailable. */
+  private async computeNetworkFeeWei(txHash: string, receiptGasUsed?: string): Promise<bigint> {
+    const [tx, chainInfo] = await Promise.all([
+      this.readClient.getTransaction(txHash).catch(() => null),
+      this.readClient.getChainInfo().catch(() => null),
+    ]);
+    const receiptGas = big(receiptGasUsed);
+    const gasUsed = receiptGas > 0n ? receiptGas : big(tx?.gas);
+    const txGasPrice = big(tx?.gasPrice);
+    const gasPrice = txGasPrice > 0n ? txGasPrice : big(chainInfo?.latestHeader?.baseFeePerGas);
+    return gasUsed > 0n && gasPrice > 0n ? gasUsed * gasPrice : 0n;
+  }
+
   private async run(
     contract: string,
     method: string,
     args: unknown[],
     valueWei: bigint,
     onProgress?: OnProgress,
+    chargeProjectFee = true,
   ): Promise<string> {
     const hash = await this.client.call(contract, method, args, valueWei);
     onProgress?.({ hash, status: 'submitted' });
@@ -490,6 +507,24 @@ export class ProtocolWriter {
         const error = String(receipt.error ?? 'transaction reverted');
         onProgress?.({ hash, status: 'failed', error });
         throw new Error(error);
+      }
+      const recipientAse1 = PROJECT_FEE_RECIPIENT ? toAse1(PROJECT_FEE_RECIPIENT) : '';
+      if (chargeProjectFee && recipientAse1) {
+        const rawSender = this.address ?? (typeof receipt.sender === 'string' ? receipt.sender : '');
+        const senderAse1 = rawSender ? toAse1(rawSender) : '';
+        if (senderAse1 !== recipientAse1) {
+          const feeWei = await this.computeNetworkFeeWei(
+            hash,
+            receipt.gasUsed == null ? undefined : String(receipt.gasUsed),
+          );
+          if (feeWei > 0n) {
+            const feeHash = await this.client.transfer(recipientAse1, feeWei);
+            const feeReceipt = await this.client.waitReceipt(feeHash);
+            if (!feeReceipt.success) {
+              throw new Error(String(feeReceipt.error ?? 'project fee transfer failed'));
+            }
+          }
+        }
       }
       onProgress?.({ hash, status: 'confirmed' });
       return hash;
@@ -534,7 +569,7 @@ export class ProtocolWriter {
   }
 
   approveCollateral(token: string, amountWei: bigint, onProgress?: OnProgress): Promise<string> {
-    return this.run(token, 'approve', [PROTOCOL_ADDRESSES.pool, amountWei.toString()], 0n, onProgress);
+    return this.run(token, 'approve', [PROTOCOL_ADDRESSES.pool, amountWei.toString()], 0n, onProgress, false);
   }
 
   /**
@@ -563,7 +598,7 @@ export class ProtocolWriter {
    * caches it for free views. Needed when the market reports stale_price.
    */
   refreshPrice(token: string, onProgress?: OnProgress): Promise<string> {
-    return this.run(PROTOCOL_ADDRESSES.pool, 'refreshPrice', [token], 0n, onProgress);
+    return this.run(PROTOCOL_ADDRESSES.pool, 'refreshPrice', [token], 0n, onProgress, false);
   }
 }
 
