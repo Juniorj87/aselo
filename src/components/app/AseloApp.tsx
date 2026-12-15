@@ -205,11 +205,29 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
   const borrowWallet = borrowCollateral ? borrowCollateral.balance : walletBalance;
   const borrowOutstanding = borrowCollateral ? borrowCollateral.borrowed : position.borrowed;
   const borrowPrice = borrowCollateral?.price ?? null;
-  // Token borrow cap in token units: free ASE capacity / price.
+  // Token borrow cap in token units: min(free ASE capacity / price, pool liquidity).
   const tokenBorrowCap = (() => {
     if (!borrowCollateral || !borrowPrice || borrowPrice.price <= 0n) return null;
-    return (freeBorrowAse * 10n ** BigInt(borrowDecimals)) / borrowPrice.price;
+    const byCollateral = (freeBorrowAse * 10n ** BigInt(borrowDecimals)) / borrowPrice.price;
+    const poolLiq = borrowCollateral.market?.availableLiquidity ?? 0n;
+    return byCollateral < poolLiq ? byCollateral : poolLiq;
   })();
+  const maxAseBorrowable =
+    freeAseBorrow < market.availableLiquidity ? freeAseBorrow : market.availableLiquidity;
+  const maxSupplyInput =
+    supplyMode === 'supply'
+      ? supplyWallet
+      : supplyDeposited < supplyAvailable
+        ? supplyDeposited
+        : supplyAvailable;
+  const maxBorrowInput =
+    borrowMode === 'borrow'
+      ? borrowCollateral
+        ? (tokenBorrowCap ?? 0n)
+        : maxAseBorrowable
+      : borrowOutstanding < borrowWallet
+        ? borrowOutstanding
+        : borrowWallet;
 
   const parsedSupplyWei = parseUnits(supplyAmount, supplyDecimals);
   const supplyDisabledReason = !deployed || !connected
@@ -1107,6 +1125,15 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                       {preset.toLocaleString()}
                     </button>
                   ))}
+                  {connected && maxSupplyInput > 0n && (
+                    <button
+                      type="button"
+                      onClick={() => setSupplyAmount(formatPlainUnits(maxSupplyInput, supplyDecimals))}
+                      className="tnum cursor-pointer rounded-lg border border-berry/40 bg-berry/10 px-3 py-1.5 text-[12px] font-semibold text-berry transition-colors hover:bg-berry/15"
+                    >
+                      Max
+                    </button>
+                  )}
                 </div>
 
                 <div className="mt-5 space-y-2 border-t border-line-soft pt-4 text-[13px]">
@@ -1123,7 +1150,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                         ? formatUnits(supplyDeposited + parsedSupplyWei, supplyDecimals, 2)
                         : formatUnits(
                             supplyDeposited > parsedSupplyWei ? supplyDeposited - parsedSupplyWei : 0n,
-                            18,
+                            supplyDecimals,
                             2,
                           )}{' '}
                       {supplySymbol}
@@ -1167,7 +1194,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                 <div className="min-w-0">
                   <h1 className="text-[1.45rem] font-semibold tracking-[-0.025em] text-ink">Borrow &amp; repay</h1>
                   <p className="mt-1 text-[13.5px] text-ink/58">
-                    Borrow {borrowSymbol} against {activeSymbol} collateral at {deployed && selectedBorrowMarket ? `${(toNum(selectedBorrowMarket.borrowApr) * 100).toFixed(2)}% APR` : 'rate unavailable'}.
+                    Borrow {borrowSymbol} against your supplied collateral at {deployed && selectedBorrowMarket ? `${(toNum(selectedBorrowMarket.borrowApr) * 100).toFixed(2)}% APR` : 'rate unavailable'}.
                   </p>
                   <p className="mt-1 max-w-[46ch] text-[12px] text-ink/48">You can borrow only from liquidity supplied to this asset's market. Your selected collateral secures the total debt across markets.</p>
                 </div>
@@ -1200,7 +1227,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                   <span className="stamp text-[10px]">{borrowMode === 'borrow' ? 'Borrow amount' : 'Repay amount'}</span>
                   <span className="tnum">
                     {borrowMode === 'borrow'
-                      ? `Available: ${borrowCollateral && tokenBorrowCap !== null ? formatUnits(tokenBorrowCap, borrowDecimals, 2) + ' ' + borrowSymbol : formatUnits(freeAseBorrow, 18, 2) + ' ASE'}`
+                      ? `Available: ${borrowCollateral && tokenBorrowCap !== null ? formatUnits(tokenBorrowCap, borrowDecimals, 2) + ' ' + borrowSymbol : formatUnits(maxAseBorrowable, 18, 2) + ' ASE'}`
                       : `Outstanding: ${formatUnits(borrowOutstanding, borrowDecimals, 2)} ${borrowSymbol}`}
                   </span>
                 </div>
@@ -1229,6 +1256,15 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                       {preset.toLocaleString()}
                     </button>
                   ))}
+                  {connected && maxBorrowInput > 0n && (
+                    <button
+                      type="button"
+                      onClick={() => setBorrowAmount(formatPlainUnits(maxBorrowInput, borrowDecimals))}
+                      className="tnum cursor-pointer rounded-lg border border-berry/40 bg-berry/10 px-3 py-1.5 text-[12px] font-semibold text-berry transition-colors hover:bg-berry/15"
+                    >
+                      Max
+                    </button>
+                  )}
                 </div>
 
                 <div className="mt-5 space-y-2 border-t border-line-soft pt-4 text-[13px]">
