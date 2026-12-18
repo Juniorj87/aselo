@@ -13,13 +13,13 @@ interface HeroOrbitalIntroProps {
 export default function HeroOrbitalIntro({ onOpenApp }: HeroOrbitalIntroProps) {
   return (
     <section className="relative flex min-h-[calc(100svh-84px)] w-full items-center justify-center overflow-hidden px-6 sm:px-10 py-16 sm:py-20">
-      {/* Subtle centered instrument glow */}
+      {/* Subtle centered instrument glow (native-resolution smooth falloff) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[90px]"
+        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[660px] w-[660px] -translate-x-1/2 -translate-y-1/2 rounded-full"
         style={{
           background:
-            'radial-gradient(circle, rgba(184,122,90,0.14) 0%, rgba(46,26,71,0.16) 45%, transparent 72%)',
+            'radial-gradient(circle, rgba(184,122,90,0.11) 0%, rgba(120,76,80,0.09) 22%, rgba(46,26,71,0.08) 42%, rgba(46,26,71,0.03) 58%, transparent 72%)',
         }}
       />
 
