@@ -18,7 +18,7 @@ interface QuantumSimulatorProps {
 }
 
 const PRESETS = [500, 1000, 2000, 5000] as const;
-const INITIAL_BALANCE_ASE = 12480;
+const INITIAL_BALANCE_ASE = 0;
 // Example ASE value of supplied ARC-20 collateral. Borrowing ASE needs token
 // collateral: native ASE supply backs token borrows only, not an ASE borrow.
 const DEMO_COLLATERAL_ASE = 12480;
@@ -67,6 +67,7 @@ export default function QuantumSimulator({
 
   const availableBorrowAse = Math.max(0, borrowPos.maxBorrowAse - borrowedAse);
   const projectedDebtAse = borrowedAse + (mode === 'borrow' ? numericAmount : 0);
+  const remainingBorrowAse = Math.max(0, borrowPos.maxBorrowAse - projectedDebtAse);
   const projectedHf =
     projectedDebtAse > 0
       ? Math.round((borrowPos.liquidationThresholdAse / projectedDebtAse) * 100) / 100
@@ -185,7 +186,7 @@ export default function QuantumSimulator({
               <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#9E9A93]">
                 {mode === 'supply'
                   ? 'Projected Supplied Balance'
-                  : 'Available Borrow Capacity'}
+                  : 'Remaining Borrow Capacity'}
               </p>
               <p
                 data-testid="simulator-balance"
@@ -193,9 +194,14 @@ export default function QuantumSimulator({
               >
                 {mode === 'supply'
                   ? formatAseAmount(projectedSupplyTotal)
-                  : formatAseAmount(availableBorrowAse)}
+                  : formatAseAmount(remainingBorrowAse)}
                 <span className="ml-2 text-base text-[#B87A5A]">ASE</span>
               </p>
+              {mode === 'borrow' && projectedDebtAse > borrowPos.maxBorrowAse && (
+                <p className="font-mono text-[11px] text-rose-400">
+                  Exceeds {ltvPct.toFixed(0)}% LTV limit (max {formatAseAmount(borrowPos.maxBorrowAse)} ASE)
+                </p>
+              )}
             </div>
 
             <div className="sm:text-right space-y-1">

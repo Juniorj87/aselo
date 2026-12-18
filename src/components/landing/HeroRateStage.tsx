@@ -71,13 +71,13 @@ export default function HeroRateStage({
       id="live-market"
       className="relative mx-auto max-w-[1220px] scroll-mt-8 px-6 sm:px-10 pt-10 sm:pt-14 pb-20 sm:pb-24"
     >
-      {/* Instrument glow behind the figure */}
+      {/* Instrument glow behind the figure (native-resolution smooth falloff) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-[42%] top-[26%] -z-10 h-[420px] w-[420px] -translate-x-1/2 rounded-full opacity-70 blur-[90px]"
+        className="pointer-events-none absolute left-[42%] top-[26%] -z-10 h-[540px] w-[540px] -translate-x-1/2 rounded-full"
         style={{
           background:
-            'radial-gradient(circle, rgba(184,122,90,0.22) 0%, rgba(184,122,90,0.06) 45%, transparent 70%)',
+            'radial-gradient(circle, rgba(184,122,90,0.16) 0%, rgba(184,122,90,0.08) 25%, rgba(184,122,90,0.025) 48%, transparent 70%)',
         }}
       />
 
@@ -114,7 +114,7 @@ export default function HeroRateStage({
               .{frac}
             </span>
             <span className="ml-2 mb-3 sm:mb-6 font-mono text-sm sm:text-base uppercase tracking-[0.16em] text-[#B87A5A]">
-              % apy
+              % apr
             </span>
           </div>
 
@@ -149,7 +149,7 @@ export default function HeroRateStage({
           </p>
 
           <p className="font-mono text-[11px] leading-relaxed tracking-[0.06em] text-[#9E9A93]">
-            <span className="tabular-nums text-[#B87A5A]">1,000 ASE</span> now earns{' '}
+            <span className="tabular-nums text-[#B87A5A]">1,000 ASE</span> supplied earns{' '}
             <span className="tabular-nums text-[#F5F3EE]">{accrued.toFixed(7)} ASE</span>
             <span className="text-[#6E6A64]"> while you read this</span>
           </p>
