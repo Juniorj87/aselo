@@ -104,7 +104,7 @@ export default function AseloLanding({ onOpenApp, onOpenDocs, onOpenDocsSection 
       </header>
 
       <main id="top" className="relative z-10">
-        {/* 1. Centered orbital intro */}
+        {/* 1. Monumental WebGL hero */}
         <HeroOrbitalIntro onOpenApp={onOpenApp} />
 
         {/* 2. Live rate figure & draggable usage ruler */}
