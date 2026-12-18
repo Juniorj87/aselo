@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
+import { AsentumClient, AsentumContract, DEFAULT_RPC } from '@asentum/sdk';
 import MagneticLink from './MagneticLink';
-import { COLLATERAL_ASSETS } from '../../lib/assets';
+import { AURAS_AMM, COLLATERAL_ASSETS } from '../../lib/assets';
 import {
   calculateSupplyProjection,
   calculateBorrowPosition,
@@ -19,9 +20,31 @@ interface QuantumSimulatorProps {
 
 const PRESETS = [500, 1000, 2000, 5000] as const;
 const INITIAL_BALANCE_ASE = 0;
-// Example ASE value of supplied ARC-20 collateral. Borrowing ASE needs token
-// collateral: native ASE supply backs token borrows only, not an ASE borrow.
-const DEMO_COLLATERAL_ASE = 12480;
+
+// Fallback ASE spot prices per 1 token from Auras AMM pools (consult 1..5).
+// Live values are refreshed from AURAS_AMM on mount.
+const DEFAULT_TOKEN_PRICES_ASE: Record<string, number> = {
+  AURA: 671.0711,
+  NOVA: 0.4098,
+  PULSE: 0.1971,
+  ZEPH: 0.1889,
+  ORB: 0.2057,
+};
+
+function formatTokenAmount(value: number): string {
+  if (value > 0 && value < 1) {
+    return value.toLocaleString('en-US', {
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 4,
+    });
+  }
+  return formatAseAmount(value);
+}
+
+function parsePositiveAmount(raw: string): number {
+  const cleaned = Number(raw.replace(/,/g, '').trim());
+  return Number.isFinite(cleaned) && cleaned > 0 ? cleaned : 0;
+}
 
 export default function QuantumSimulator({
   mode,
@@ -32,8 +55,44 @@ export default function QuantumSimulator({
   const [balanceAse, setBalanceAse] = useState(INITIAL_BALANCE_ASE);
   const [borrowedAse, setBorrowedAse] = useState(0);
   const [selectedSymbol, setSelectedSymbol] = useState(COLLATERAL_ASSETS[0]?.symbol ?? 'AURA');
+  const [customCollateralInput, setCustomCollateralInput] = useState<string | null>(null);
+  const [tokenPricesAse, setTokenPricesAse] = useState<Record<string, number>>(DEFAULT_TOKEN_PRICES_ASE);
   const [amountInput, setAmountInput] = useState('1,000.00');
   const [receipt, setReceipt] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadLivePrices = async () => {
+      try {
+        const client = new AsentumClient(DEFAULT_RPC);
+        const amm = new AsentumContract(client, AURAS_AMM);
+        const entries = await Promise.all(
+          COLLATERAL_ASSETS.map(async (asset) => {
+            const raw = await amm.view('consult', [asset.poolId]);
+            const data = (typeof raw === 'string' ? JSON.parse(raw) : raw) as {
+              reserve0?: string;
+              reserve1?: string;
+            };
+            const tokenRes = Number(asset.assetSide === 0 ? data.reserve0 : data.reserve1);
+            const aseRes = Number(asset.assetSide === 0 ? data.reserve1 : data.reserve0);
+            if (!Number.isFinite(tokenRes) || !Number.isFinite(aseRes) || tokenRes <= 0) {
+              return [asset.symbol, DEFAULT_TOKEN_PRICES_ASE[asset.symbol] ?? 1] as const;
+            }
+            return [asset.symbol, aseRes / tokenRes] as const;
+          })
+        );
+        if (!cancelled) {
+          setTokenPricesAse(Object.fromEntries(entries));
+        }
+      } catch {
+        // Keep fallback Auras AMM spot prices when offline/rate-limited.
+      }
+    };
+    void loadLivePrices();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const selectedAsset = useMemo(
     () => COLLATERAL_ASSETS.find((a) => a.symbol === selectedSymbol) ?? COLLATERAL_ASSETS[0],
@@ -42,11 +101,30 @@ export default function QuantumSimulator({
 
   const ltvPct = selectedAsset ? selectedAsset.ltvBps / 100 : 50;
   const liqThresholdPct = selectedAsset ? selectedAsset.liqThresholdBps / 100 : 65;
+  const tokenPriceAse = tokenPricesAse[selectedSymbol] ?? 1;
 
-  const numericAmount = useMemo(() => {
-    const cleaned = Number(amountInput.replace(/,/g, '').trim());
-    return Number.isFinite(cleaned) && cleaned > 0 ? cleaned : 0;
-  }, [amountInput]);
+  const numericAmount = useMemo(() => parsePositiveAmount(amountInput), [amountInput]);
+  const projectedDebtAse = borrowedAse + (mode === 'borrow' ? numericAmount : 0);
+  const requiredCollateralAse = useMemo(
+    () => Math.round((projectedDebtAse / (ltvPct / 100)) * 100) / 100,
+    [projectedDebtAse, ltvPct]
+  );
+  const requiredCollateralTokens = useMemo(
+    () => (tokenPriceAse > 0 ? requiredCollateralAse / tokenPriceAse : 0),
+    [requiredCollateralAse, tokenPriceAse]
+  );
+  const isCustomCollateral = customCollateralInput !== null;
+  const collateralTokens = useMemo(
+    () =>
+      isCustomCollateral
+        ? parsePositiveAmount(customCollateralInput)
+        : requiredCollateralTokens,
+    [isCustomCollateral, customCollateralInput, requiredCollateralTokens]
+  );
+  const collateralAse = useMemo(
+    () => Math.round(collateralTokens * tokenPriceAse * 100) / 100,
+    [collateralTokens, tokenPriceAse]
+  );
 
   const projectedSupplyTotal = balanceAse + (mode === 'supply' ? numericAmount : 0);
 
@@ -61,12 +139,11 @@ export default function QuantumSimulator({
   );
 
   const borrowPos = useMemo(
-    () => calculateBorrowPosition(DEMO_COLLATERAL_ASE, ltvPct, liqThresholdPct, borrowedAse),
-    [ltvPct, liqThresholdPct, borrowedAse]
+    () => calculateBorrowPosition(collateralAse, ltvPct, liqThresholdPct, borrowedAse),
+    [collateralAse, ltvPct, liqThresholdPct, borrowedAse]
   );
 
   const availableBorrowAse = Math.max(0, borrowPos.maxBorrowAse - borrowedAse);
-  const projectedDebtAse = borrowedAse + (mode === 'borrow' ? numericAmount : 0);
   const remainingBorrowAse = Math.max(0, borrowPos.maxBorrowAse - projectedDebtAse);
   const projectedHf =
     projectedDebtAse > 0
@@ -80,7 +157,7 @@ export default function QuantumSimulator({
     if (s.length < 2) return '';
     const first = s[0];
     const last = s[s.length - 1];
-    const span = Math.max(1, last - first);
+    const span = last > first ? last - first : 1;
     const w = 540;
     const h = 76;
 
@@ -99,6 +176,7 @@ export default function QuantumSimulator({
 
     if (mode === 'supply') {
       setBalanceAse((prev) => prev + numericAmount);
+      setAmountInput('0.00');
       setReceipt(
         `+${formatAseAmount(numericAmount)} ASE supplied · +${formatAseAmount(
           Math.round(numericAmount * (rates.supplyAprPct / 100) * 100) / 100
@@ -113,6 +191,7 @@ export default function QuantumSimulator({
       const nextDebt = borrowedAse + draw;
       const nextHf = borrowPos.liquidationThresholdAse / nextDebt;
       setBorrowedAse(nextDebt);
+      setAmountInput('0.00');
       setReceipt(
         `${formatAseAmount(draw)} ASE drawn · Health ${nextHf.toFixed(2)}`
       );
@@ -122,6 +201,7 @@ export default function QuantumSimulator({
   const handleReset = () => {
     setBalanceAse(INITIAL_BALANCE_ASE);
     setBorrowedAse(0);
+    setCustomCollateralInput(null);
     setAmountInput('1,000.00');
     setReceipt(null);
   };
@@ -186,7 +266,7 @@ export default function QuantumSimulator({
               <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#9E9A93]">
                 {mode === 'supply'
                   ? 'Projected Supplied Balance'
-                  : 'Remaining Borrow Capacity'}
+                  : 'Projected Borrowed Balance'}
               </p>
               <p
                 data-testid="simulator-balance"
@@ -194,14 +274,20 @@ export default function QuantumSimulator({
               >
                 {mode === 'supply'
                   ? formatAseAmount(projectedSupplyTotal)
-                  : formatAseAmount(remainingBorrowAse)}
+                  : formatAseAmount(projectedDebtAse)}
                 <span className="ml-2 text-base text-[#B87A5A]">ASE</span>
               </p>
-              {mode === 'borrow' && projectedDebtAse > borrowPos.maxBorrowAse && (
+              {mode === 'borrow' && projectedDebtAse > borrowPos.maxBorrowAse ? (
                 <p className="font-mono text-[11px] text-rose-400">
                   Exceeds {ltvPct.toFixed(0)}% LTV limit (max {formatAseAmount(borrowPos.maxBorrowAse)} ASE)
                 </p>
-              )}
+              ) : mode === 'borrow' ? (
+                <p className="font-mono text-[11px] text-[#6E6A64]">
+                  {isCustomCollateral
+                    ? `${formatTokenAmount(collateralTokens)} ${selectedSymbol} (${formatAseAmount(collateralAse)} ASE) · max ${formatAseAmount(borrowPos.maxBorrowAse)} ASE at ${ltvPct.toFixed(0)}% LTV`
+                    : `Requires ${formatTokenAmount(requiredCollateralTokens)} ${selectedSymbol} (${formatAseAmount(requiredCollateralAse)} ASE) at ${ltvPct.toFixed(0)}% LTV`}
+                </p>
+              ) : null}
             </div>
 
             <div className="sm:text-right space-y-1">
@@ -280,17 +366,37 @@ export default function QuantumSimulator({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 border-y border-[#B87A5A]/20 py-5 font-mono text-xs">
                 <div>
-                  <span className="block text-[#6E6A64] uppercase tracking-wider">
-                    Collateral ({selectedSymbol})
-                  </span>
-                  <span className="mt-1 block text-sm text-[#F5F3EE] tabular-nums">
-                    {formatAseAmount(DEMO_COLLATERAL_ASE)} ASE
+                  <label
+                    htmlFor="quantum-collateral-input"
+                    className="block text-[#6E6A64] uppercase tracking-wider"
+                  >
+                    {isCustomCollateral ? `Collateral (${selectedSymbol})` : `Min Collateral (${selectedSymbol})`}
+                  </label>
+                  <div className="mt-1 flex items-baseline gap-1.5 border-b border-[#B87A5A]/30 focus-within:border-[#B87A5A] pb-0.5 transition-colors">
+                    <input
+                      id="quantum-collateral-input"
+                      type="text"
+                      inputMode="decimal"
+                      value={
+                        customCollateralInput ?? formatTokenAmount(requiredCollateralTokens)
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomCollateralInput(val === '' ? null : val);
+                        setReceipt(null);
+                      }}
+                      className="w-full min-w-0 bg-transparent text-sm text-[#F5F3EE] tabular-nums outline-none"
+                    />
+                    <span className="shrink-0 text-[11px] text-[#9E9A93]">{selectedSymbol}</span>
+                  </div>
+                  <span className="mt-1 block text-[10px] text-[#6E6A64] tabular-nums">
+                    ≈ {formatAseAmount(collateralAse)} ASE · 1 {selectedSymbol} = {formatTokenAmount(tokenPriceAse)} ASE
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[#6E6A64] uppercase tracking-wider">Projected Debt</span>
+                  <span className="block text-[#6E6A64] uppercase tracking-wider">Remaining Capacity</span>
                   <span className="mt-1 block text-sm text-[#F5F3EE] tabular-nums">
-                    {formatAseAmount(projectedDebtAse)} ASE
+                    {formatAseAmount(remainingBorrowAse)} ASE
                   </span>
                 </div>
                 <div>
@@ -361,7 +467,9 @@ export default function QuantumSimulator({
                     {preset.toLocaleString('en-US')}
                   </button>
                 ))}
-                {(balanceAse !== INITIAL_BALANCE_ASE || borrowedAse > 0) && (
+                {(balanceAse !== INITIAL_BALANCE_ASE ||
+                  borrowedAse > 0 ||
+                  isCustomCollateral) && (
                   <button
                     type="button"
                     onClick={handleReset}
