@@ -21,10 +21,12 @@ import { ChartPoint, Timeframe } from './marketModel';
 import { CollateralSnapshot, useAseloProtocol } from '../../lib/useAseloProtocol';
 import { PositionSnapshot } from '../../lib/protocol';
 import { formatPlainUnits, formatUnits, parseUnits, weiToNumber } from '../../lib/protocol';
-import { clearDeployment, DEPLOY_UI_ENABLED, PROTOCOL_ADDRESSES, RPC_URL } from '../../lib/protocolConfig';
+import { clearDeployment, DEPLOY_UI_ENABLED, GUARD_ADDRESS, PROTOCOL_ADDRESSES, RPC_URL } from '../../lib/protocolConfig';
+import { deployGuard } from '../../lib/deployProtocol';
 import { DeployPanel } from './DeployPanel';
 import { SplitPlanner } from './SplitPlanner';
 import { SplitMarketInput } from '../../lib/splitPlanner';
+import { computeSlippageAdjustedRisk, DEPTH_WARNING_SLIPPAGE_PCT } from '../../lib/riskDepth';
 
 function formatAmountInput(input: string): string {
   const value = Number(input);
@@ -113,6 +115,9 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
   const activePrice = activeCollateral?.price ?? null;
   const activeSymbol = activeCollateral?.asset.symbol ?? 'collateral';
   const [warnThreshold, setWarnThreshold] = useState<1.25 | 1.5>(1.5);
+  const [guardAddress, setGuardAddress] = useState<string>(GUARD_ADDRESS);
+  const [guardDeploying, setGuardDeploying] = useState(false);
+  const [guardStatus, setGuardStatus] = useState<string | null>(null);
 
   const fmt = (value: bigint, digits = 2) => (deployed ? formatUnits(value, 18, digits) : '—');
   const toNum = (value: bigint) => weiToNumber(value, 18);
@@ -175,6 +180,23 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
   const liqThresholdPct = activeCollateral
     ? Number(activeCollateral.config?.liqThresholdBps ?? BigInt(activeCollateral.asset.liqThresholdBps)) / 100
     : null;
+
+  const depthRisk = useMemo(
+    () =>
+      computeSlippageAdjustedRisk(
+        position.supplied,
+        6500n,
+        collaterals.map((entry) => ({
+          symbol: entry.asset.symbol,
+          supplied: entry.supplied,
+          liqThresholdBps: entry.config?.liqThresholdBps ?? BigInt(entry.asset.liqThresholdBps),
+          ammAssetReserve: entry.ammAssetReserve ?? 0n,
+          ammAseReserve: entry.ammAseReserve ?? 0n,
+        })),
+        position.borrowed,
+      ),
+    [position.supplied, position.borrowed, collaterals],
+  );
 
   // Selected asset per panel: 'ASE' (native market) or a collateral token
   // address (its per-token supply/borrow market). Collateral snapshots are
@@ -320,11 +342,12 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
   const canExecuteBorrow = deployed && connected && borrowDisabledReason === null;
 
   const splitMarkets: SplitMarketInput[] = useMemo(() => [
-    { id: 'ASE', symbol: 'ASE', decimals: 18, priceAse: WAD, walletBalance, availableLiquidity: market.availableLiquidity, remainingSupplyCap: market.supplyCap > market.totalSupplied ? market.supplyCap - market.totalSupplied : 0n, remainingBorrowCap: market.borrowCap > market.totalBorrows ? market.borrowCap - market.totalBorrows : 0n, supplyApr: market.supplyApr, borrowApr: market.borrowApr, supplyEnabled: deployed && !market.marketPaused, borrowEnabled: deployed && !market.marketPaused && !market.borrowPaused, oracleValid: true },
+    { id: 'ASE', symbol: 'ASE', decimals: 18, priceAse: WAD, walletBalance, availableLiquidity: market.availableLiquidity, totalBorrows: market.totalBorrows, remainingSupplyCap: market.supplyCap > market.totalSupplied ? market.supplyCap - market.totalSupplied : 0n, remainingBorrowCap: market.borrowCap > market.totalBorrows ? market.borrowCap - market.totalBorrows : 0n, supplyApr: market.supplyApr, borrowApr: market.borrowApr, supplyEnabled: deployed && !market.marketPaused, borrowEnabled: deployed && !market.marketPaused && !market.borrowPaused, oracleValid: true },
     ...collaterals.map((entry) => ({
       id: entry.asset.address, symbol: entry.asset.symbol, decimals: entry.asset.decimals,
       priceAse: entry.price?.price ?? 0n, walletBalance: entry.balance,
       availableLiquidity: entry.market?.availableLiquidity ?? 0n,
+      totalBorrows: entry.market?.totalBorrows ?? 0n,
       remainingSupplyCap: entry.market && entry.market.supplyCap > entry.market.totalSupplied ? entry.market.supplyCap - entry.market.totalSupplied : 0n,
       remainingBorrowCap: entry.market && entry.market.borrowCap > entry.market.totalBorrows ? entry.market.borrowCap - entry.market.totalBorrows : 0n,
       supplyApr: entry.market?.supplyApr ?? 0n, borrowApr: entry.market?.borrowApr ?? 0n,
@@ -748,7 +771,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                     {connected && deployed && !portfolioPriceIncomplete ? `${netApr >= 0 ? '+' : ''}${netApr.toFixed(2)}% APR` : '—'}
                   </div>
                   <div className="tnum mt-1 text-[11.5px] text-ink/50">
-                    {connected && deployed && !portfolioPriceIncomplete ? `${netAnnual >= 0 ? '+' : ''}${netAnnual.toFixed(2)} ASE / year` : portfolioPriceIncomplete ? 'Oracle price unavailable' : '—'}
+                    {!connected ? 'Connect wallet' : deployed && !portfolioPriceIncomplete ? `${netAnnual >= 0 ? '+' : ''}${netAnnual.toFixed(2)} ASE / year` : portfolioPriceIncomplete ? 'Oracle price unavailable' : '—'}
                   </div>
                 </div>
 
@@ -796,7 +819,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                       </div>
                     </>
                   );
-                })() : <p className="mt-3 text-[12px] text-ink/50">Wallet balance unavailable; allocation is hidden until the RPC read succeeds.</p>}
+                })() : <p className="mt-3 text-[12px] text-ink/50">{!connected ? 'Connect your wallet to view capital allocation.' : 'Wallet balance unavailable; allocation is hidden until the RPC read succeeds.'}</p>}
               </div>
 
               <div className="divide-y divide-line-soft rounded-2xl border border-line-soft bg-chalk/50">
@@ -1043,6 +1066,101 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                 </p>
               </div>
 
+              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-[14px] font-semibold text-ink">
+                    AMM depth &amp; exit slippage · {activeCollateral?.asset.symbol ?? '—'}
+                  </span>
+                  <span className="text-[11.5px] text-ink/50">Live AuraSwap pool reserves</span>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Pool token reserve</div>
+                    <div className="tnum mt-1 text-[14px] font-semibold text-ink">
+                      {activeCollateral?.ammAssetReserve
+                        ? `${formatUnits(activeCollateral.ammAssetReserve, activeCollateral.asset.decimals, 2)} ${activeCollateral.asset.symbol}`
+                        : '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Pool ASE reserve</div>
+                    <div className="tnum mt-1 text-[14px] font-semibold text-ink">
+                      {activeCollateral?.ammAseReserve
+                        ? `${formatUnits(activeCollateral.ammAseReserve, 18, 0)} ASE`
+                        : '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Effective HF (exit-adjusted)</div>
+                    <div className="tnum mt-1 text-[14px] font-semibold text-ink">
+                      {connected && borrowedNum > 0 && depthRisk.effectiveHealthFactor !== null
+                        ? `${depthRisk.effectiveHealthFactor.toFixed(2)} (${depthRisk.maxSlippagePct}% slip)`
+                        : 'No active debt'}
+                    </div>
+                  </div>
+                </div>
+                {connected && depthRisk.maxSlippagePct >= DEPTH_WARNING_SLIPPAGE_PCT && (
+                  <p className="mt-3 text-[11.5px] text-amber-600">
+                    Thin AMM depth for {depthRisk.constrainedAsset}: liquidating full supplied collateral would incur ~{depthRisk.maxSlippagePct}% AuraSwap slippage.
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-[14px] font-semibold text-ink">Soft-Landing Guard</span>
+                  <span className="text-[11.5px] text-ink/50">
+                    Alert at HF &lt; {warnThreshold.toFixed(2)} · 0.2% guard fee vs 5% liquidation penalty
+                  </span>
+                </div>
+                <p className="mt-2 text-[12px] leading-5 text-ink/65">
+                  Instead of losing the full 5% liquidation bonus at HF &lt; 1.0, <code className="font-mono text-[11px]">AseloGuard</code> rebates ~4.8% back to the borrower (keeping 0.2% for the keeper). You can also self-heal before liquidation below.
+                </p>
+                {(() => {
+                  const targetHf = 130n; // 1.30x scaled by 100
+                  const safeDebtMax = (position.liquidationPowerAse * 100n) / targetHf;
+                  const healNeedAse =
+                    position.borrowed > safeDebtMax ? position.borrowed - safeDebtMax : 0n;
+                  const canSelfHeal =
+                    connected &&
+                    deployed &&
+                    !busy &&
+                    position.borrowed > 0n &&
+                    healthFactor < warnThreshold &&
+                    healNeedAse > 0n &&
+                    nativeDebtValueAse >= healNeedAse &&
+                    walletBalance >= healNeedAse;
+
+                  return (
+                    <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-line-soft bg-paper px-4 py-3 text-[12px]">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-ink/55">Your position: </span>
+                        <span className="tnum font-semibold text-ink">
+                          {!connected
+                            ? 'Connect wallet'
+                            : position.borrowed === 0n
+                              ? 'No active debt'
+                              : `HF ${healthFactor.toFixed(2)}${healthFactor < warnThreshold ? ' · Below guard threshold' : ' · Protected'}`}
+                        </span>
+                        {connected && position.borrowed > 0n && healNeedAse > 0n && (
+                          <span className="ml-2 text-ink/55">
+                            (Repay {formatUnits(healNeedAse, 18, 2)} ASE to reach HF 1.30)
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canSelfHeal}
+                        onClick={() => void repay(formatPlainUnits(healNeedAse, 18))}
+                        className="shrink-0 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-[11.5px] font-semibold text-paper disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        Heal to HF 1.30
+                      </button>
+                    </div>
+                  );
+                })()}
+              </div>
+
               <LiquidationPanel
                 deployed={deployed}
                 connected={connected}
@@ -1081,7 +1199,16 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
             <div className="grid grid-cols-2 gap-3 rounded-2xl border border-line-soft bg-chalk/55 p-4 sm:grid-cols-4">
               <div><div className="text-[10px] uppercase tracking-wider text-ink/45">Supply as collateral</div><div className="tnum mt-1 text-[15px] font-semibold text-ink">{fmt(position.totalCollateralAse, 2)} ASE</div></div>
               <div><div className="text-[10px] uppercase tracking-wider text-ink/45">Borrowed</div><div className="tnum mt-1 text-[15px] font-semibold text-ink">{fmt(position.borrowed, 2)} ASE</div></div>
-              <div><div className="text-[10px] uppercase tracking-wider text-ink/45">Health factor</div><div className="tnum mt-1 text-[15px] font-semibold text-ink">{connected && borrowedNum > 0 ? healthFactor.toFixed(2) : '—'}</div></div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-ink/45">Health factor</div>
+                <div className="tnum mt-1 text-[15px] font-semibold text-ink">{connected && borrowedNum > 0 ? healthFactor.toFixed(2) : '—'}</div>
+                {connected && borrowedNum > 0 && depthRisk.effectiveHealthFactor !== null && (
+                  <div className="tnum mt-0.5 text-[10.5px] text-ink/50">
+                    Exit-adj: {depthRisk.effectiveHealthFactor.toFixed(2)}
+                    {depthRisk.maxSlippagePct >= DEPTH_WARNING_SLIPPAGE_PCT ? ` (${depthRisk.maxSlippagePct}% slip)` : ''}
+                  </div>
+                )}
+              </div>
               <div><div className="text-[10px] uppercase tracking-wider text-ink/45">Borrow capacity used</div><div className="tnum mt-1 text-[15px] font-semibold text-ink">{connected && borrowLimitNum > 0 ? `${borrowUsedPct}%` : '—'}</div></div>
             </div>
             <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
@@ -1500,12 +1627,49 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                   </span>
                 </div>
 
+                {DEPLOY_UI_ENABLED && deployed && (
+                  <div className="flex items-center justify-between gap-4 p-5">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[14px] font-medium text-ink">Soft-Landing Guard (AseloGuard)</div>
+                      <div className={`mt-0.5 text-[12.5px] text-ink/55 ${guardAddress ? 'break-all' : ''}`}>
+                        {guardAddress
+                          ? `Deployed at ${nativeAddress(guardAddress)}`
+                          : 'Deploy peripheral guard contract (2 tx: deploy + init with 0.2% keeper fee).'}
+                      </div>
+                      {guardStatus && (
+                        <div className="mt-1 break-all font-mono text-[11.5px] text-[#B87A5A]">{guardStatus}</div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={guardDeploying || !connected}
+                      onClick={async () => {
+                        setGuardDeploying(true);
+                        setGuardStatus(null);
+                        try {
+                          const addr = await deployGuard(deployClient, PROTOCOL_ADDRESSES.pool, setGuardStatus);
+                          setGuardAddress(addr);
+                          setGuardStatus(`Deployed & initialized: ${nativeAddress(addr)}`);
+                        } catch (err) {
+                          setGuardStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
+                        } finally {
+                          setGuardDeploying(false);
+                        }
+                      }}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-line bg-paper px-3.5 py-2 text-[12.5px] font-medium text-ink transition-colors hover:bg-mist disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {guardDeploying ? 'Deploying…' : guardAddress ? 'Redeploy AseloGuard' : 'Deploy AseloGuard'}
+                    </button>
+                  </div>
+                )}
+
                 <div className="p-5">
                   <div className="text-[14px] font-medium text-ink">Contract addresses</div>
                   <dl className="mt-3 space-y-1.5 text-[12px]">
                     {[
                       ['AseloCore', PROTOCOL_ADDRESSES.pool],
                       ['OracleManager', PROTOCOL_ADDRESSES.oracle],
+                      ['AseloGuard', guardAddress],
                       ...collaterals.map(
                         (entry) => [`${entry.asset.symbol} collateral`, entry.asset.address] as [string, string],
                       ),

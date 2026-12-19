@@ -4,6 +4,7 @@
 
 import { AsentumClient as ReadClient, toAse1 } from '@asentum/sdk';
 import { AsentumClient as WalletClient } from '@asentum/connect';
+import { AURAS_AMM } from './assets';
 import {
   COLLATERAL_DECIMALS,
   PROJECT_FEE_RECIPIENT,
@@ -325,6 +326,19 @@ export class ProtocolReader {
       twapPrice: p.twapPrice === undefined ? undefined : big(p.twapPrice),
       updatedAt: p.updatedAt === undefined ? undefined : big(p.updatedAt),
     };
+  }
+
+  async getAuraPoolReserves(
+    poolId: string,
+    assetSide: 0 | 1,
+  ): Promise<{ assetReserve: bigint; aseReserve: bigint }> {
+    const raw = await this.view<unknown>(AURAS_AMM, 'consult', [poolId]);
+    const snap = parseJson<Record<string, unknown>>(raw);
+    const r0 = big(snap.reserve0);
+    const r1 = big(snap.reserve1);
+    return assetSide === 0
+      ? { assetReserve: r0, aseReserve: r1 }
+      : { assetReserve: r1, aseReserve: r0 };
   }
 
   async getAseBalance(address: string): Promise<bigint> {

@@ -168,6 +168,30 @@ The Split planner is an off-chain allocation and estimation tool. It does not cr
 The planner is not an auto-rebalancer or investment recommendation. It does not account for token price volatility, correlation, slippage, gas costs, market depth beyond configured liquidity, or the user's tax position. A higher displayed APR is not necessarily a better risk-adjusted allocation.
 
 
+## 12. Features added 2026-12-19 — how to use
+
+### Post-trade rate-impact optimizer (`SplitSupply` / `SplitBorrow`)
+
+- Open **Earn / Borrow** → **Split Supply** or **Split Borrow**.
+- Set the total and click **Auto-optimize (post-trade APR)**. The solver uses `AseloCore.calcR` on the utilisation *after* your amount lands, in 5% steps. Borrowing avoids the 80% kink when another market has cheaper headroom.
+- Each row shows **pre → post APR**. Rows are signed one by one; a failure in a later row does not undo earlier rows.
+
+### Slippage-adjusted Effective Health Factor
+
+- Connect the wallet and open **Earn / Borrow** or **Risk**.
+- **Effective HF (exit-adjusted)** replaces spot valuation with the AuraSwap constant-product exit: `realizableASE = amount × aseReserve / (assetReserve + amount)`.
+- A slippage above 5% is flagged as thin AMM depth. Use it to reduce concentration before liquidation.
+
+### Soft-Landing Guard (`AseloGuard`)
+
+- Open **Risk** → **Soft-Landing Guard** panel.
+- If no guard address is configured, the panel deploys and initialises the guard (2 transactions, 0.2% keeper fee). The address is stored locally and in `VITE_ASELO_GUARD`.
+- Below the warning Health Factor, click **Heal to HF 1.30** to repay the exact debt that restores the target before liquidation.
+- A keeper runs `npm run keeper -- --guard` with `ASELO_GUARD` (or `VITE_ASELO_GUARD`) set. It calls `protect()` instead of `liquidate()`; the keeper keeps the fee and the borrower receives the rebate. Use `--liquidate` for the direct, ungurded path.
+- Admin: `setGuard(enabled, feeBps)` switches the guard on/off and sets the fee (max 2.5%, default 0.2%).
+
+Live guard on Testnet: `ase1s87hajfqnkheh4rs7lzp4knj4j66naa40e6sdg`.
+
 ## ASELO Safety Fund and dynamic borrowing ceiling
 
 The market reserve factor is split 50/50 between protocol reserves and a separately tracked Safety Fund balance. Both balances are funded only by accrued borrower interest. Bad debt consumes protocol reserves first, Safety Fund second, and then reduces supplier claims pro rata through the supply index. Any remaining deficit is recorded as insolvency and pauses new supply/borrowing for that market. The Safety Fund is not a guarantee or insurance promise.

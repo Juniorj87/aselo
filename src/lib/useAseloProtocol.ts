@@ -62,6 +62,8 @@ export interface CollateralSnapshot {
   /** Per-token market state, or null when no token market is configured. */
   market: TokenMarketSnapshot | null;
   price: OraclePrice | null;
+  ammAssetReserve?: bigint;
+  ammAseReserve?: bigint;
 }
 
 const IDLE_ACTION: ActionState = { kind: null, status: 'idle' };
@@ -117,6 +119,7 @@ export function useAseloProtocol() {
   const refreshInFlight = useRef(false);
   const configsRef = useRef<CollateralConfig[] | null>(null);
   const lastHistoryAt = useRef(0);
+  const lastAmmAt = useRef(0);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -202,17 +205,22 @@ export function useAseloProtocol() {
       }
       const nextConfigs = configsRef.current ?? [];
 
+      const fetchAmm = Date.now() - lastAmmAt.current > 60_000;
+      if (fetchAmm) lastAmmAt.current = Date.now();
+
       await Promise.all(
         ACTIVE_ASSETS.map(async (asset) => {
-          const [priceRes, balanceRes, marketRes] = await Promise.allSettled([
+          const [priceRes, balanceRes, marketRes, ammRes] = await Promise.allSettled([
             reader.getPrice(asset.address),
             readAddress ? reader.getTokenBalance(asset.address, readAddress) : Promise.resolve(0n),
             reader.getTokenMarket(asset.address),
+            fetchAmm ? reader.getAuraPoolReserves(asset.poolId, asset.assetSide) : Promise.resolve(null),
           ]);
           if (!mounted.current) return;
           setCollaterals((prev) =>
             prev.map((entry) => {
               if (entry.asset.address !== asset.address) return entry;
+              const amm = ammRes.status === 'fulfilled' && ammRes.value ? ammRes.value : null;
               return {
                 ...entry,
                 config: nextConfigs.find((cfg) => cfg.token.toLowerCase() === asset.address) ?? entry.config,
@@ -222,6 +230,8 @@ export function useAseloProtocol() {
                 borrowed: nextPosition.tokenBorrowed[asset.address] ?? 0n,
                 market: marketRes.status === 'fulfilled' ? marketRes.value : entry.market,
                 price: priceRes.status === 'fulfilled' ? priceRes.value : entry.price,
+                ammAssetReserve: amm ? amm.assetReserve : entry.ammAssetReserve,
+                ammAseReserve: amm ? amm.aseReserve : entry.ammAseReserve,
               };
             }),
           );

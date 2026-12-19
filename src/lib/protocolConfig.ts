@@ -141,6 +141,20 @@ export const PROTOCOL_ADDRESSES: ProtocolAddresses = {
   oracle: DEPLOYMENT?.oracle ?? '',
 };
 
+const GUARD_STORAGE_KEY = 'aselo.guard.v1';
+
+export function loadStoredGuard(): string {
+  if (!hasLocalStorage()) return '';
+  return (window.localStorage.getItem(GUARD_STORAGE_KEY) || '').trim();
+}
+
+export function saveStoredGuard(address: string): void {
+  if (!hasLocalStorage()) return;
+  window.localStorage.setItem(GUARD_STORAGE_KEY, address.trim());
+}
+
+export const GUARD_ADDRESS: string = readEnv('VITE_ASELO_GUARD') || loadStoredGuard();
+
 export const RPC_URL = readEnv('VITE_ASENTUM_RPC') || DEFAULT_RPC;
 
 export const DEFAULT_PROJECT_FEE_RECIPIENT = 'ase1jkmwzs4udxr429ka9yu664q9c0a88tplv3lu6p';

@@ -236,6 +236,9 @@ If a liquidation cannot cover the debt, the loss is absorbed in a fixed order:
 |---|---|
 | `contracts/AseloCore.js` | Markets, collateral, indices, kink rate model, caps, health factor, liquidation, reserves, pause |
 | `contracts/OracleManager.js` | Pool registration, TWAP snapshots, deviation/staleness/liquidity guards |
+| `contracts/AseloGuard.js` | Soft-Landing Guard: wraps `AseloCore.liquidate`, 0.2% keeper fee, rebates the rest of the bonus to the borrower |
+| `src/lib/splitPlanner.ts` | Post-trade rate-impact solver (`calcR`) for Split Supply / Split Borrow |
+| `src/lib/riskDepth.ts` | AuraSwap constant-product slippage model for the Effective (exit) Health Factor |
 | `src/lib/aselo-market.ts` | Rate model, projections, health math shared by interface and tests |
 | `src/lib/assets.ts` | Market registry: addresses, pool ids, decimals, LTV / threshold / bonus |
 | `src/components/landing/` | Market page: live rate, capital flow, simulator, security notes |
@@ -254,6 +257,7 @@ Deployed 2026-12-14 on Asentum public Testnet, chain ID `1423` (supply-as-collat
 |---|---|
 | Core pool | `ase1jdyykr7hpkzqd835e3fnrsdwqq7p8kmpf0fgnc` |
 | OracleManager | `ase1zkg00xhpkp99z7j3x4gext5yu5vjfgrh3xyqfa` |
+| AseloGuard | `ase1s87hajfqnkheh4rs7lzp4knj4j66naa40e6sdg` (`defaultFeeBps = 20`) |
 | Auras AMM | `ase1v0myp2de3dhj3crvkhxqlnjaw2mvp64a9efkpl` |
 
 Hex form of the core pool, used for contract calls and storage keys: `0x93484b0fd70d84069e34cc5331c1ae003c13db61` (admin `ase1jkmwzs4udxr429ka9yu664q9c0a88tplv3lu6p` is `0x95b6e142bc69875516dd2939ad5405c3fa73ac3f`). The previous deployment (2026-12-13, old model) was pool `ase17h5k88glvz20wkx7v0pf4ev87cuquj9gc90fle` / oracle `ase1q97l2t53e75mttu3w7xuvj0x4am622e4fn7h8t`. Asentum addresses are native `ase1...` accounts; the `0x...` strings are normalised Asentum addresses, not Ethereum deployments.
@@ -274,10 +278,34 @@ Stated plainly, because a lending protocol that hides its assumptions is a trap.
 
 ---
 
-## 12. Further reading
+## 12. Features added 2026-12-19
+
+Three additions on top of the supply-as-collateral model. Full descriptions are on the Docs page (`#/docs`).
+
+### Post-trade rate-impact optimizer (Split)
+
+- **What:** the Split planner now solves weights in 5% steps with the exact `calcR` kink curve *after* your own transaction changes utilisation. Each row shows **pre → post APR**.
+- **How to use:** app → **Earn / Borrow** → **Split Supply** or **Split Borrow** → click **Auto-optimize (post-trade APR)** → review rows → execute each row (each row is a separate signed transaction).
+- Borrows avoid crossing the 80% kink when another market has cheaper headroom.
+
+### Slippage-adjusted Effective Health Factor
+
+- **What:** values collateral at the live AuraSwap `consult()` reserves (`realizableASE = amount × aseReserve / (assetReserve + amount)`) instead of spot price only.
+- **How to use:** connect the wallet. **Earn / Borrow** and **Risk** show **Effective HF (exit-adjusted)** next to the standard Health Factor, with the exit slippage %. Above 5% slippage the app flags thin AMM depth.
+
+### Soft-Landing Guard (`AseloGuard`)
+
+- **What:** peripheral contract that wraps `AseloCore.liquidate`. A keeper calling `protect()` keeps a micro-fee (default 0.2%) instead of the full 5% liquidation bonus and rebates the rest (~4.8%) to the borrower.
+- **How to use:** app → **Risk** → **Soft-Landing Guard** panel. It shows the guard address, can deploy and init it if missing, and offers **Heal to HF 1.30** to repay the debt needed before liquidation. Without a guard address, operators use `npm run keeper -- --guard` (needs `ASELO_GUARD` or `VITE_ASELO_GUARD`), or `--liquidate` for the direct path.
+- Guard fee and on/off switch are set by the guard admin with `setGuard(enabled, feeBps)` (max 2.5%).
+
+---
+
+## 13. Further reading
 
 - [`docs/PROTOCOL_ARCHITECTURE.md`](docs/PROTOCOL_ARCHITECTURE.md) — contracts, rate model, oracle policy, liquidation accounting
 - [`docs/SAFETY_MODEL.md`](docs/SAFETY_MODEL.md) — risk controls and what happens when they fire
 - [`docs/USER_GUIDE_AND_FINANCIAL_MODEL.md`](docs/USER_GUIDE_AND_FINANCIAL_MODEL.md) — operations and financial mechanics
 - [`docs/AUDIT_AND_ORACLE_REPORT.md`](docs/AUDIT_AND_ORACLE_REPORT.md) — audit findings
 - [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) — what is implemented and verified
+- [`docs/USER_GUIDE_AND_FINANCIAL_MODEL.md`](docs/USER_GUIDE_AND_FINANCIAL_MODEL.md) — how to use the 2026-12-19 features (section 12)

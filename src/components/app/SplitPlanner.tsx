@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ShieldAlert } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ShieldAlert, Sparkles } from 'lucide-react';
 import { formatUnits } from '../../lib/protocol';
-import { SplitMarketInput, splitAmountByWeights, splitTotals, WAD } from '../../lib/splitPlanner';
+import {
+  optimizeSplitWeights,
+  postTradeMarketRates,
+  SplitMarketInput,
+  splitAmountByWeights,
+  splitTotals,
+  WAD,
+} from '../../lib/splitPlanner';
 
 type Mode = 'supply' | 'borrow';
 interface Props {
@@ -126,6 +133,21 @@ export function SplitPlanner({
             </div>
           </div>
 
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={totalAse <= 0n}
+              onClick={() => setWeights(optimizeSplitWeights(totalAse, markets, mode))}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#B87A5A]/50 bg-[#B87A5A]/10 px-3 py-1.5 text-[11px] font-medium text-ink transition-colors hover:border-[#B87A5A] hover:bg-[#B87A5A]/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#B87A5A]" />
+              Auto-optimize (post-trade APR)
+            </button>
+            <span className="text-[11px] text-ink/50">
+              Accounts for how your own transaction moves pool utilization &amp; the 80% kink
+            </span>
+          </div>
+
           {!enabled && (
             <p className="mt-3 rounded-lg border border-line-soft bg-paper px-3 py-2 text-[11.5px] text-ink/70">
               {mode === 'supply'
@@ -137,6 +159,12 @@ export function SplitPlanner({
           <div className="mt-4 space-y-2">
             {rows.map((row) => {
               const apr = (Number(mode === 'supply' ? row.market.supplyApr : row.market.borrowApr) / Number(WAD)) * 100;
+              const post = row.amount > 0n && row.market.totalBorrows !== undefined
+                ? postTradeMarketRates(row.market, row.amount, mode)
+                : null;
+              const postApr = post
+                ? (Number(mode === 'supply' ? post.supplyApr : post.borrowApr) / Number(WAD)) * 100
+                : null;
               const amountText = formatUnits(row.amount, row.market.decimals, Math.min(6, row.market.decimals));
               const canRun =
                 enabled &&
@@ -162,7 +190,17 @@ export function SplitPlanner({
                       </span>
                     </div>
                     <div className="mt-0.5 text-[11px] text-ink/50">
-                      {amountText} {row.market.symbol} · {formatUnits(row.valueAse, 18, 2)} ASE value · {apr.toFixed(2)}% APR
+                      {amountText} {row.market.symbol} · {formatUnits(row.valueAse, 18, 2)} ASE value ·{' '}
+                      {postApr !== null && Math.abs(postApr - apr) >= 0.01 ? (
+                        <span className="text-ink/80">
+                          {apr.toFixed(2)}% → {postApr.toFixed(2)}% APR
+                        </span>
+                      ) : (
+                        <span>{apr.toFixed(2)}% APR</span>
+                      )}
+                      {post?.crossesKink && row.weightBps > 0 && (
+                        <span className="ml-1.5 font-medium text-amber-600">· crosses 80% kink</span>
+                      )}
                     </div>
                     {row.error && <div className="mt-1 text-[10.5px] text-berry">{row.error}</div>}
                   </div>

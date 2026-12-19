@@ -18,9 +18,10 @@ import { AsentumClient as ReadClient } from '@asentum/sdk';
 import { AsentumClient } from '@asentum/connect';
 import { toHexAddress } from '@asentum/sdk';
 import { COLLATERAL_ASSETS, AURAS_AMM, MARKET_DEFAULTS, ORACLE_DEFAULTS } from './assets';
-import { Deployment, DeployManifest, RPC_URL, loadManifest, saveDeployment, saveManifest } from './protocolConfig';
+import { Deployment, DeployManifest, RPC_URL, loadManifest, saveDeployment, saveManifest, saveStoredGuard } from './protocolConfig';
 import coreSourceRaw from '../../contracts/AseloCore.js?raw';
 import oracleSourceRaw from '../../contracts/OracleManager.js?raw';
+import guardSourceRaw from '../../contracts/AseloGuard.js?raw';
 import { compactSource } from './contractSource';
 import { viewUntil } from './viewRetry';
 
@@ -28,6 +29,7 @@ import { viewUntil } from './viewRetry';
 // source bytes, and the merged core is close to the 30M block cap raw.
 const coreSource = compactSource(coreSourceRaw);
 const oracleSource = compactSource(oracleSourceRaw);
+const guardSource = compactSource(guardSourceRaw);
 
 export type StepStatus = 'pending' | 'active' | 'done' | 'error';
 
@@ -101,6 +103,36 @@ class StepTracker {
     this.steps = this.steps.map((step) => (step.id === id ? { ...step, ...patch } : step));
     this.onProgress(this.steps);
   }
+}
+
+export async function deployGuard(
+  client: AsentumClient,
+  coreAddress: string,
+  onStatus?: (message: string) => void,
+): Promise<string> {
+  if (!coreAddress) throw new Error('AseloCore address is not configured.');
+  onStatus?.('Connecting wallet for AseloGuard deploy…');
+  const connectedAddress = await client.connect();
+  const adminHex = toHexAddress(connectedAddress).toLowerCase();
+  const coreHex = toHexAddress(coreAddress).toLowerCase();
+
+  onStatus?.('1/2 · Sign AseloGuard contract deployment…');
+  const { txHash, contractAddress } = await client.deploy(guardSource);
+  const deployReceipt = await client.waitReceipt(txHash);
+  if (!deployReceipt.success) {
+    throw new Error(deployReceipt.error ? String(deployReceipt.error) : 'AseloGuard deploy failed');
+  }
+  const guardHex = toHexAddress(contractAddress).toLowerCase();
+
+  onStatus?.('2/2 · Sign AseloGuard init(admin, core, 20 bps)…');
+  const initHash = await client.call(guardHex, 'init', [adminHex, coreHex, '20']);
+  const initReceipt = await client.waitReceipt(initHash);
+  if (!initReceipt.success) {
+    throw new Error(initReceipt.error ? String(initReceipt.error) : 'AseloGuard init failed');
+  }
+
+  saveStoredGuard(guardHex);
+  return guardHex;
 }
 
 async function marketsPayload(readJson: <T>(contract: string, method: string, args?: unknown[]) => Promise<T>) {

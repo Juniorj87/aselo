@@ -33,6 +33,7 @@ const manifestPath = resolve(root, 'deployments', 'testnet.json');
 const args = process.argv.slice(2);
 const once = args.includes('--once');
 const liquidateMode = args.includes('--liquidate');
+const guardMode = args.includes('--guard');
 const intervalMin = Number(process.env.KEEPER_INTERVAL_MIN || 8);
 const WAD = 10n ** 18n;
 const borrowersPath = resolve(root, 'borrowers.txt');
@@ -108,6 +109,11 @@ function resolveAddresses() {
       env.VITE_ASELO_ORACLE ||
       contracts.oracle?.address ||
       '',
+    guard:
+      process.env.ASELO_GUARD ||
+      env.VITE_ASELO_GUARD ||
+      contracts.guard?.address ||
+      '',
   };
 }
 
@@ -120,15 +126,17 @@ async function main() {
   }
   acquireLock();
 
-  const { pool, oracle } = resolveAddresses();
+  const { pool, oracle, guard } = resolveAddresses();
   if (!pool || !oracle) throw new Error('no pool/oracle address: set ASELO_POOL and ASELO_ORACLE');
+  if (guardMode && !guard) throw new Error('no guard address: set ASELO_GUARD or VITE_ASELO_GUARD');
   const assets = DEFAULT_ASSETS;
 
   const rpc = process.env.ASENTUM_RPC || DEFAULT_RPC;
   const client = new AsentumClient(rpc, { expectedChainId: TESTNET_CHAIN_ID });
   const wallet = AsentumWallet.fromSecretKey(client, secretKey, publicKey, { keyless: 'auto' });
   const core = new AsentumContract(client, pool).connect(wallet);
-  log(`keeper start · pool ${pool} · oracle ${oracle} · ${assets.length} assets · every ${intervalMin} min`);
+  const guardContract = guard ? new AsentumContract(client, guard).connect(wallet) : null;
+  log(`keeper start · pool ${pool} · oracle ${oracle}${guard ? ` · guard ${guard}` : ''} · ${assets.length} assets · every ${intervalMin} min`);
 
   let stopping = false;
   process.on('SIGINT', () => {
@@ -165,21 +173,25 @@ async function main() {
           log(`liquidate ${borrower}: wallet has no ASE to repay with`);
           continue;
         }
-        const sent = await core.send('liquidate', [borrower, collateralToken, '', amount.toString()], {
-          valueWei: amount,
-        });
+        const sent = guardMode && guardContract
+          ? await guardContract.send('protect', [borrower, collateralToken, '', amount.toString()], {
+              valueWei: amount,
+            })
+          : await core.send('liquidate', [borrower, collateralToken, '', amount.toString()], {
+              valueWei: amount,
+            });
         const receipt = await sent.wait();
         log(
-          `liquidate ${borrower}: ${receipt.success ? 'ok' : 'failed'} ${sent.hash}` +
+          `${guardMode ? 'guard-protect' : 'liquidate'} ${borrower}: ${receipt.success ? 'ok' : 'failed'} ${sent.hash}` +
             (receipt.success ? '' : ` — ${receipt.error || 'reverted'}`),
         );
       } catch (err) {
-        log(`liquidate ${borrower}: ${err instanceof Error ? err.message : String(err)}`);
+        log(`${guardMode ? 'guard-protect' : 'liquidate'} ${borrower}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
   };
 
-  if (liquidateMode) {
+  if (liquidateMode || guardMode) {
     await liquidatePass();
     return;
   }

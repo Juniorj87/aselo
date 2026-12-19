@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowLeft, ArrowUpRight, BookOpen, Calculator, Coins, HelpCircle, Layers, ListChecks, ShieldCheck, Wallet } from 'lucide-react';
 import AuroraNoiseBackdrop from './landing/AuroraNoiseBackdrop';
-import { PROTOCOL_ADDRESSES } from '../lib/protocolConfig';
+import { GUARD_ADDRESS, PROTOCOL_ADDRESSES } from '../lib/protocolConfig';
 
 type SectionId =
   | 'overview'
@@ -322,6 +322,7 @@ const bodies: Record<SectionId, ReactNode> = {
               ['RPC', 'https://testnet.asentum.com'],
               ['Core', PROTOCOL_ADDRESSES.pool || 'not set'],
               ['Oracle', PROTOCOL_ADDRESSES.oracle || 'not set'],
+              ['AseloGuard', GUARD_ADDRESS || 'not set'],
               ['AuraSwap AMM', '0x63f640a9b98b6f28e06cb5cc0fce5d72b6c0eabd'],
               ['Token decimals', '18 for ASE and every supported ARC-20'],
             ].map(([label, value]) => (
@@ -606,9 +607,28 @@ const bodies: Record<SectionId, ReactNode> = {
         spot and TWAP for the seized collateral, and the more expensive of the two for the debt. This stops a manipulator
         from profiting on the wrong side of the band.
       </p>
+      <h3>Slippage-adjusted Effective Health Factor</h3>
+      <p>
+        Standard lending protocols value collateral at <b>amount × spotPrice</b>, ignoring AMM exit slippage. In{' '}
+        <b>Earn / Borrow</b> and <b>Risk</b>, Aselo also reads live AuraSwap pool reserves via <b>consult()</b> and
+        computes an exit-adjusted Health Factor using constant-product AMM depth:
+      </p>
+      <Formula>realizableASE = amount × aseReserve / (assetReserve + amount)</Formula>
+      <p>
+        When full collateral exit slippage exceeds <b>5%</b>, the app flags thin AMM depth so borrowers can reduce
+        concentration before a liquidation occurs.
+      </p>
+      <h3>Soft-Landing Guard (AseloGuard)</h3>
+      <p>
+        <b>AseloGuard</b> is an external peripheral contract that wraps <b>AseloCore.liquidate</b>. Instead of losing
+        the full 5% liquidation bonus, a keeper calling <b>protect()</b> takes a micro-fee (default <b>0.2%</b>,
+        configurable up to 2.5% via <b>setGuard</b>) and rebates the remaining <b>~4.8%</b> bonus back to the borrower.
+        In the <b>Risk</b> tab, borrowers below their warning threshold can also click <b>Heal to HF 1.30</b> to repay
+        the exact debt needed before liquidation is triggered.
+      </p>
       <Callout>
         Nothing on-chain finds borrowers for you. The Risk tab lets you check any address and liquidate manually, and the
-        keeper script can do it from a list of addresses.
+        keeper script can do it from a list of addresses (use <b>--guard</b> for Soft-Landing Guard protection).
       </Callout>
     </>
   ),
@@ -680,6 +700,13 @@ const bodies: Record<SectionId, ReactNode> = {
       <p>
         Mode enabled, valid non-stale price, amount above token precision, enough wallet balance for supply, enough cash
         and cap for borrow, and weights that add up to exactly 100%.
+      </p>
+      <h3>Post-trade rate-impact optimizer</h3>
+      <p>
+        Click <b>Auto-optimize (post-trade APR)</b> in Split Supply or Split Borrow to allocate weights in 5% steps
+        using Core&apos;s exact kinked rate curve <b>calcR</b> <i>after</i> your own transaction&apos;s impact on pool
+        utilization. For borrows, the solver avoids crossing the <b>80% kink</b> whenever another market has cheaper
+        headroom, and each row displays <b>pre → post APR</b>.
       </p>
       <h3>Execution</h3>
       <p>
@@ -826,6 +853,7 @@ const bodies: Record<SectionId, ReactNode> = {
       </p>
       <Formula>npm run keeper -- --once</Formula>
       <Formula>npm run keeper -- --liquidate</Formula>
+      <Formula>npm run keeper -- --guard</Formula>
       <p>The keeper needs a funded testnet key in the environment. Without it, the script stops with a clear message.</p>
       <p>
         <b>/api/keeper</b> does the same refresh on Vercel using the keeper key from the environment. The Vercel Hobby
