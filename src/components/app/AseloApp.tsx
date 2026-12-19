@@ -900,111 +900,88 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
           )}
 
           {activeTab === 'risk' && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-[1.45rem] font-semibold tracking-[-0.025em] text-ink">Risk dashboard</h1>
-                <p className="mt-1 text-[13.5px] text-ink/58">
-                  Market risk, reserves, bad debt and oracle health, read directly from the contracts.
-                </p>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h1 className="text-[1.45rem] font-semibold tracking-[-0.025em] text-ink">Risk dashboard</h1>
+                  <p className="mt-1 text-[13px] text-ink/58">
+                    Market risk, reserves, bad debt and oracle health, read directly from the contracts.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void refresh()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] font-medium text-ink transition-colors hover:bg-mist"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Refresh</span>
+                </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Utilisation</div>
-                  <div className="tnum mt-2 text-[1.3rem] font-semibold text-ink">{deployed ? `${utilisation.toFixed(1)}%` : '—'}</div>
-                  <div className="mt-1 text-[11.5px] text-ink/50">Borrows / total market capital</div>
-                </div>
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Protocol reserves</div>
-                  <div className="tnum mt-2 text-[1.3rem] font-semibold text-ink">{fmt(market.totalReserves)} ASE</div>
-                  <div className="mt-1 text-[11.5px] text-ink/50">Reserve factor share of borrow interest</div>
-                </div>
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Safety Fund</div>
-                  <div className="tnum mt-2 text-[1.3rem] font-semibold text-ink">{fmt(market.safetyFund)} ASE</div>
-                  <div className="mt-1 text-[11.5px] text-ink/50">Accrued accounting allocation; not a cash guarantee</div>
-                </div>
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Bad debt</div>
-                  <div className="tnum mt-2 text-[1.3rem] font-semibold text-berry">{fmt(market.totalBadDebt)} ASE</div>
-                  <div className="mt-1 text-[11.5px] text-ink/50">Cumulative debt written off</div>
-                </div>
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Supplier loss absorbed</div>
-                  <div className="tnum mt-2 text-[1.3rem] font-semibold text-berry">{fmt(market.socializedLoss)} ASE</div>
-                  <div className="mt-1 text-[11.5px] text-ink/50">Cumulative reduction of supplier claims after reserves</div>
-                </div>
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Uncovered insolvency</div>
-                  <div className="tnum mt-2 text-[1.3rem] font-semibold text-berry">{fmt(market.insolvent)} ASE</div>
-                  <div className="mt-1 text-[11.5px] text-ink/50">Loss beyond reserves and supplier claims</div>
-                </div>
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Market status</div>
-                  <div className="mt-2 text-[1.3rem] font-semibold text-ink">
-                    {!deployed ? '—' : market.marketPaused ? 'Paused' : market.borrowPaused ? 'Borrow paused' : 'Active'}
-                  </div>
-                  <div className="mt-1 text-[11.5px] text-ink/50">Repay and safe exits stay open while paused</div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Total supplied</div>
-                  <div className="tnum mt-2 text-[1.3rem] font-semibold text-ink">{fmt(market.totalSupplied, 0)} ASE</div>
-                </div>
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Total borrowed</div>
-                  <div className="tnum mt-2 text-[1.3rem] font-semibold text-ink">{fmt(market.totalBorrows, 0)} ASE</div>
-                </div>
-                <div className="rounded-2xl border border-line-soft bg-chalk/60 p-4">
-                  <div className="stamp text-[10px] text-ink/48">Available liquidity</div>
-                  <div className="tnum mt-2 text-[1.3rem] font-semibold text-ink">{fmt(market.availableLiquidity, 0)} ASE</div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-5">
+              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-[14px] font-semibold text-ink">Rate model · ASE market</span>
-                  <span className="text-[11.5px] text-ink/45">Kinked model computed on-chain from current utilisation</span>
+                  <span className="text-[13px] font-semibold text-ink">Market health</span>
+                  <span className="text-[11px] text-ink/45">Live contract state</span>
                 </div>
-                <div className="mt-4">
-                  <div className="flex items-center justify-between text-[13px]">
-                    <span className="font-medium text-ink">Utilisation</span>
-                    <span className="tnum font-semibold text-berry">{deployed ? `${utilisation.toFixed(1)}%` : '—'}</span>
-                  </div>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-ink/10">
-                    <div className="h-full rounded-full bg-berry" style={{ width: `${Math.min(100, utilisation)}%` }} />
-                  </div>
+                <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+                  {[
+                    { label: 'Utilisation', value: deployed ? `${utilisation.toFixed(1)}%` : '—', hint: 'Borrows / market capital' },
+                    { label: 'Market status', value: !deployed ? '—' : market.marketPaused ? 'Paused' : market.borrowPaused ? 'Borrow paused' : 'Active', hint: 'Repay stays open' },
+                    { label: 'Total supplied', value: `${fmt(market.totalSupplied, 0)} ASE`, hint: 'All suppliers' },
+                    { label: 'Total borrowed', value: `${fmt(market.totalBorrows, 0)} ASE`, hint: 'All markets' },
+                    { label: 'Available liquidity', value: `${fmt(market.availableLiquidity, 0)} ASE`, hint: 'Borrowable now' },
+                    { label: 'Protocol reserves', value: `${fmt(market.totalReserves)} ASE`, hint: 'Reserve factor share' },
+                    { label: 'Safety Fund', value: `${fmt(market.safetyFund)} ASE`, hint: 'Accounting, not cash' },
+                    { label: 'Bad debt', value: `${fmt(market.totalBadDebt)} ASE`, hint: 'Cumulative write-off', alert: true },
+                    { label: 'Supplier loss', value: `${fmt(market.socializedLoss)} ASE`, hint: 'Absorbed after reserves', alert: true },
+                    { label: 'Uncovered', value: `${fmt(market.insolvent)} ASE`, hint: 'Beyond reserves', alert: true },
+                  ].map((item) => (
+                    <div key={item.label} className="min-w-0">
+                      <div className="truncate text-[10px] uppercase tracking-wider text-ink/45">{item.label}</div>
+                      <div className={`tnum mt-0.5 truncate text-[14px] font-semibold ${item.alert ? 'text-berry' : 'text-ink'}`}>
+                        {item.value}
+                      </div>
+                      <div className="truncate text-[10.5px] text-ink/40" title={item.hint}>{item.hint}</div>
+                    </div>
+                  ))}
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line-soft pt-4">
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-ink">Rate model · ASE market</span>
+                  <span className="tnum text-[11.5px] font-semibold text-berry">{deployed ? `${utilisation.toFixed(1)}% used` : '—'}</span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
+                  <div className="h-full rounded-full bg-berry" style={{ width: `${Math.min(100, utilisation)}%` }} />
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line-soft pt-3">
                   <div>
-                    <div className="stamp text-[10px] text-ink/48">Supply APR</div>
-                    <div className="tnum mt-1 text-[1.25rem] font-semibold text-ink">{deployed ? `${supplyApr.toFixed(2)}%` : '—'}</div>
+                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Supply APR</div>
+                    <div className="tnum mt-0.5 text-[15px] font-semibold text-ink">{deployed ? `${supplyApr.toFixed(2)}%` : '—'}</div>
                   </div>
                   <div>
-                    <div className="stamp text-[10px] text-ink/48">Borrow APR</div>
-                    <div className="tnum mt-1 text-[1.25rem] font-semibold text-berry">{deployed ? `${borrowApr.toFixed(2)}%` : '—'}</div>
+                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Borrow APR</div>
+                    <div className="tnum mt-0.5 text-[15px] font-semibold text-berry">{deployed ? `${borrowApr.toFixed(2)}%` : '—'}</div>
                   </div>
-                </div>
-                <div className="mt-3 divide-y divide-line-soft border-t border-line-soft">
                   {[
                     ['Supply cap', deployed ? `${fmt(market.supplyCap, 0)} ASE` : '—'],
                     ['Borrow cap', deployed ? `${fmt(market.borrowCap, 0)} ASE` : '—'],
                     ['Reserve factor', deployed ? `${bpsPct(market.reserveFactorBps)}%` : '—'],
-                    ['Signature scheme', 'ML-DSA-65 (NIST FIPS 204)'],
+                    ['Signatures', 'ML-DSA-65'],
                   ].map(([label, val]) => (
-                    <div key={label} className="flex items-center justify-between py-2.5 text-[12.5px]">
-                      <span className="text-ink/60">{label}</span>
+                    <div key={label} className="flex items-baseline justify-between gap-2 border-t border-line-soft pt-2 text-[11.5px] lg:border-0 lg:pt-0">
+                      <span className="text-ink/55">{label}</span>
                       <span className="tnum font-medium text-ink">{val}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-5">
+              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-[14px] font-semibold text-ink">Oracle · {activeSymbol}/ASE</span>
+                  <span className="text-[13px] font-semibold text-ink">Oracle · {activeSymbol}/ASE</span>
                   <span
                     className={`rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium ${
                       activePrice?.isValid
@@ -1015,9 +992,9 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                     {!deployed ? 'Not configured' : activePrice ? (activePrice.isValid ? 'Valid' : activePrice.reason) : 'No feed'}
                   </span>
                 </div>
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="mt-3 grid grid-cols-3 gap-3">
                   <div>
-                    <div className="stamp text-[10px] text-ink/48">Price (ASE)</div>
+                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Price (ASE)</div>
                     <div className="tnum mt-1 text-[14px] font-medium text-ink">{activePrice ? formatUnits(activePrice.price, 18, 6) : '—'}</div>
                   </div>
                   <div>
@@ -1065,34 +1042,36 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                   low. Refresh rolls the TWAP window (a free read plus one signed transaction).
                 </p>
               </div>
+              </div>
 
-              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-5">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-[14px] font-semibold text-ink">
+                  <span className="text-[13px] font-semibold text-ink">
                     AMM depth &amp; exit slippage · {activeCollateral?.asset.symbol ?? '—'}
                   </span>
                   <span className="text-[11.5px] text-ink/50">Live AuraSwap pool reserves</span>
                 </div>
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="mt-3 grid grid-cols-3 gap-3">
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Pool token reserve</div>
-                    <div className="tnum mt-1 text-[14px] font-semibold text-ink">
+                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Pool token</div>
+                    <div className="tnum mt-0.5 text-[13.5px] font-semibold text-ink">
                       {activeCollateral?.ammAssetReserve
                         ? `${formatUnits(activeCollateral.ammAssetReserve, activeCollateral.asset.decimals, 2)} ${activeCollateral.asset.symbol}`
                         : '—'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Pool ASE reserve</div>
-                    <div className="tnum mt-1 text-[14px] font-semibold text-ink">
+                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Pool ASE</div>
+                    <div className="tnum mt-0.5 text-[13.5px] font-semibold text-ink">
                       {activeCollateral?.ammAseReserve
                         ? `${formatUnits(activeCollateral.ammAseReserve, 18, 0)} ASE`
                         : '—'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Effective HF (exit-adjusted)</div>
-                    <div className="tnum mt-1 text-[14px] font-semibold text-ink">
+                    <div className="text-[10px] uppercase tracking-wider text-ink/45">Effective HF</div>
+                    <div className="tnum mt-0.5 text-[13.5px] font-semibold text-ink">
                       {connected && borrowedNum > 0 && depthRisk.effectiveHealthFactor !== null
                         ? `${depthRisk.effectiveHealthFactor.toFixed(2)} (${depthRisk.maxSlippagePct}% slip)`
                         : 'No active debt'}
@@ -1106,9 +1085,9 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                 )}
               </div>
 
-              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-5">
+              <div className="rounded-2xl border border-line-soft bg-chalk/55 p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-[14px] font-semibold text-ink">Soft-Landing Guard</span>
+                  <span className="text-[13px] font-semibold text-ink">Soft-Landing Guard</span>
                   <span className="text-[11.5px] text-ink/50">
                     Alert at HF &lt; {warnThreshold.toFixed(2)} · 0.2% guard fee vs 5% liquidation penalty
                   </span>
@@ -1165,6 +1144,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                   );
                 })()}
               </div>
+              </div>
 
               <LiquidationPanel
                 deployed={deployed}
@@ -1174,18 +1154,6 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                 onCheck={checkPosition}
                 onLiquidate={liquidate}
               />
-
-              <div className="flex items-center justify-between rounded-2xl border border-line-soft bg-chalk/45 px-5 py-4 text-[13px]">
-                <span className="text-ink/65">Refresh on-chain state</span>
-                <button
-                  type="button"
-                  onClick={() => void refresh()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-line bg-paper px-3.5 py-2 text-[12.5px] font-medium text-ink transition-colors hover:bg-mist"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Refresh</span>
-                </button>
-              </div>
             </div>
           )}
 
