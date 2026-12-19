@@ -153,7 +153,12 @@ export function saveStoredGuard(address: string): void {
   window.localStorage.setItem(GUARD_STORAGE_KEY, address.trim());
 }
 
-export const GUARD_ADDRESS: string = readEnv('VITE_ASELO_GUARD') || loadStoredGuard();
+// Live Testnet guard (deployed 2026-12-19, defaultFeeBps = 20). Used when no
+// build-time or browser-saved guard address exists, so production builds show it.
+export const DEFAULT_GUARD_ADDRESS = 'ase1s87hajfqnkheh4rs7lzp4knj4j66naa40e6sdg';
+
+export const GUARD_ADDRESS: string =
+  readEnv('VITE_ASELO_GUARD') || loadStoredGuard() || DEFAULT_GUARD_ADDRESS;
 
 export const RPC_URL = readEnv('VITE_ASENTUM_RPC') || DEFAULT_RPC;
 

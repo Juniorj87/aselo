@@ -1116,6 +1116,11 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                 <p className="mt-2 text-[12px] leading-5 text-ink/65">
                   Instead of losing the full 5% liquidation bonus at HF &lt; 1.0, <code className="font-mono text-[11px]">AseloGuard</code> rebates ~4.8% back to the borrower (keeping 0.2% for the keeper). You can also self-heal before liquidation below.
                 </p>
+                {guardAddress && (
+                  <p className="mt-1.5 break-all font-mono text-[11px] text-ink/50">
+                    Guard contract: {nativeAddress(guardAddress)}
+                  </p>
+                )}
                 {(() => {
                   const targetHf = 130n; // 1.30x scaled by 100
                   const safeDebtMax = (position.liquidationPowerAse * 100n) / targetHf;
@@ -1627,7 +1632,7 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                   </span>
                 </div>
 
-                {DEPLOY_UI_ENABLED && deployed && (
+                {deployed && (
                   <div className="flex items-center justify-between gap-4 p-5">
                     <div className="min-w-0 flex-1">
                       <div className="text-[14px] font-medium text-ink">Soft-Landing Guard (AseloGuard)</div>
@@ -1640,26 +1645,28 @@ export function AseloApp({ onBackToSite, onOpenModal, theme, onToggleTheme }: As
                         <div className="mt-1 break-all font-mono text-[11.5px] text-[#B87A5A]">{guardStatus}</div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      disabled={guardDeploying || !connected}
-                      onClick={async () => {
-                        setGuardDeploying(true);
-                        setGuardStatus(null);
-                        try {
-                          const addr = await deployGuard(deployClient, PROTOCOL_ADDRESSES.pool, setGuardStatus);
-                          setGuardAddress(addr);
-                          setGuardStatus(`Deployed & initialized: ${nativeAddress(addr)}`);
-                        } catch (err) {
-                          setGuardStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
-                        } finally {
-                          setGuardDeploying(false);
-                        }
-                      }}
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-line bg-paper px-3.5 py-2 text-[12.5px] font-medium text-ink transition-colors hover:bg-mist disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      {guardDeploying ? 'Deploying…' : guardAddress ? 'Redeploy AseloGuard' : 'Deploy AseloGuard'}
-                    </button>
+                    {DEPLOY_UI_ENABLED && (
+                      <button
+                        type="button"
+                        disabled={guardDeploying || !connected}
+                        onClick={async () => {
+                          setGuardDeploying(true);
+                          setGuardStatus(null);
+                          try {
+                            const addr = await deployGuard(deployClient, PROTOCOL_ADDRESSES.pool, setGuardStatus);
+                            setGuardAddress(addr);
+                            setGuardStatus(`Deployed & initialized: ${nativeAddress(addr)}`);
+                          } catch (err) {
+                            setGuardStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
+                          } finally {
+                            setGuardDeploying(false);
+                          }
+                        }}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-line bg-paper px-3.5 py-2 text-[12.5px] font-medium text-ink transition-colors hover:bg-mist disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {guardDeploying ? 'Deploying…' : guardAddress ? 'Redeploy AseloGuard' : 'Deploy AseloGuard'}
+                      </button>
+                    )}
                   </div>
                 )}
 
